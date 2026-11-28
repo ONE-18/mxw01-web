@@ -1,6 +1,26 @@
 # MXW01 Web — v1
 
-Aplicación personal para imprimir texto con una MXW01 desde Chrome Android mediante Web Bluetooth. Editor con tres tamaños y alineaciones, ajuste de líneas, previsualización monocroma y avance de papel. El texto se procesa exclusivamente en el navegador y no se conserva al cerrar la pestaña. Sin imágenes, cuentas, backend de impresión ni historial.
+Aplicación personal para imprimir texto e imágenes con una MXW01 desde Chrome Android mediante Web Bluetooth. Editor con tres tamaños y alineaciones, ajuste de líneas, previsualización monocroma y movimiento de papel. El contenido se procesa exclusivamente en el navegador y no se conserva al cerrar la pestaña. Sin cuentas, backend de impresión ni historial.
+
+## Impresión de imágenes
+
+Selecciona Imagen en Contenido a imprimir y carga un PNG o JPEG (hasta 10 MB y 24 megapíxeles). Se ajusta proporcionalmente a 384 píxeles de ancho, con máximo 4096 filas y relleno blanco hasta 90 filas para imágenes muy bajas. Transparencias sobre fondo blanco, conversión por luminancia y umbral ajustable de 0 a 255. La previsualización utiliza exactamente el raster enviado a la impresora; no se suben archivos ni se cargan URLs externas. Cambiar a texto conserva la nota y permite volver a la imagen seleccionada durante la misma sesión.
+
+Se usa el mismo transporte BLE y confirmación que texto. Validado con pruebas unitarias y Chromium, incluido envío de imagen mediante GATT simulado. Pendiente impresión física de imágenes y validación en Android real; no afirmar calidad de papel a partir de los tests. Sin recorte, rotación, tramado fotográfico, PDF o procesamiento por lotes.
+
+## Movimiento manual de papel
+
+La interfaz permite avanzar o retroceder con una distancia entera seleccionable de 1 a 30 mm por pulsación (5 mm por defecto). Distancias aproximadas según firmware; el límite reduce el riesgo, pero no impide sacar el papel del rodillo con pulsaciones sucesivas. Se usan A3/A4 sin imprimir filas en blanco. Comprueba que quede papel enganchado antes de retroceder. Se valida el rango tanto en interfaz como en el controlador; no se permite solapar movimientos ni impresión.
+
+Verificación de esta ampliación: 16 pruebas Node y 3 Chromium, con direcciones, distancias, límites y bloqueo de controles. Pruebas BLE simuladas, pendiente comprobar los movimientos manuales en la impresora real.
+
+## Prueba automática al conectar
+
+Cada conexión desde la interfaz comprueba el estado, solicita avanzar unos 3 mm (A3) y retroceder la misma distancia (A4), sin imprimir. Espera confirmación y reposo entre movimientos y bloquea otros trabajos mientras dura. Dejar papel colocado y la salida libre. Ante error se desconecta y no reintenta ni envía automáticamente un movimiento compensatorio.
+
+Referencia de A3/A4 y unidades aproximadas, verificadas por sus autores en firmware 1.9.3.1.2: https://github.com/JoshBothell/MXW01-ThermalPrinterDriver/blob/main/docs/protocol.md . La distancia y compatibilidad dependen del firmware; pendiente confirmar el nuevo ciclo con la unidad del usuario. El ACK y estado de reposo no garantizan movimiento físico.
+
+Verificación adicional: 6 pruebas de motor con GATT simulado (14 pruebas Node en total) y 3 Chromium, incluyendo el inicio automático y bloqueo del botón de impresión. No se ha creado commit de esta función.
 
 ## Desarrollo y despliegue
 
@@ -49,4 +69,4 @@ Se prueban servicios AE30 y AF30; el selector permite elegir el dispositivo y de
 
 Máximo 5000 caracteres y 4096 filas, sin reintentos automáticos. Ante error o falta de confirmación se desconecta: comprobar papel antes de repetir para evitar duplicados parciales. Mantener abierta la página durante el trabajo. La fuente sans-serif depende del dispositivo, pero vista previa y envío usan el mismo raster. Emojis y glifos no disponibles pueden no reproducirse. La interfaz es adaptable a PC; Bluetooth Windows/Linux queda fuera de la validación v1.
 
-V2 pendiente de definir: imágenes y posibles mejoras, sin compromiso de alcance.
+Las imágenes se desarrollan en `features/image-printing`; no se fusiona ni despliega automáticamente esta rama. Para pruebas aisladas puede usarse `TEST_BASE_URL` en Playwright; `LAN_URL` permite cambiar el destino HTTP no seguro de su prueba de compatibilidad.

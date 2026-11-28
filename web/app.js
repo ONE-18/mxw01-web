@@ -1,12 +1,15 @@
 import { WIDTH, ROW_BYTES } from './protocol.js';
 import { wrapText } from './layout.js';
-import { Printer } from './printer.js?v=short-notifications-1';
+import { Printer } from './printer.js?v=images-1';
+import { imageSize, monochrome, loadImage } from './image.js?v=images-1';
 
 const $ = id => document.getElementById(id);
 const text = $('text'), canvas = $('preview');
 let raster = null;
 let uiBusy = false;
 let renderError = false;
+let selectedImage = null;
+let imageLoading = false;
 const supported = window.isSecureContext && Boolean(navigator.bluetooth);
 const printer = new Printer({onState(state) {
   $('device-state').textContent = state === 'connected' ? (printer.device.name || 'MXW01 conectada') : state === 'connecting' ? 'Conectando…' : 'Desconectada';
@@ -18,7 +21,7 @@ $('compatibility').textContent = !window.isSecureContext
   ? 'Vista de desarrollo por HTTP: puedes preparar texto. La conexión Bluetooth necesita HTTPS; se habilitará en una fase posterior.'
   : !navigator.bluetooth
     ? 'Este navegador no admite Web Bluetooth. Puedes preparar texto; para imprimir utiliza Chrome en Android.'
-    : 'Selecciona tu MXW01 en el selector Bluetooth. Mantén esta página abierta durante la impresión.';
+    : 'Al conectar, el papel avanzará y retrocederá unos 3 mm como prueba. Deja papel colocado y mantén libre la salida.';
 
 function message(content, error = false) {
   $('message').textContent = content;
@@ -28,13 +31,41 @@ function message(content, error = false) {
 function updateControls() {
   $('connect').disabled = !supported || uiBusy;
   $('connect').textContent = printer.connected ? 'Desconectar' : 'Conectar impresora';
-  $('print').disabled = uiBusy || !printer.connected || !text.value.trim() || renderError;
-  $('feed').disabled = uiBusy || !printer.connected;
-  for (const id of ['text','size','align']) $(id).disabled = uiBusy;
+  const imageMode = $('content').value === 'image';
+  $('print').textContent = imageMode ? 'Imprimir imagen' : 'Imprimir texto';
+  $('print').disabled = uiBusy || imageLoading || !printer.connected || !raster || (!imageMode && !text.value.trim()) || renderError;
+  const distance = Number($('distance').value);
+  const validDistance = Number.isInteger(distance) && distance >= 1 && distance <= 30;
+  for (const id of ['feed','retract']) $(id).disabled = uiBusy || !printer.connected || !validDistance;
+  $('distance').disabled = uiBusy;
+  for (const id of ['text','size','align','content','image-file','threshold']) $(id).disabled = uiBusy || imageLoading;
 }
 
 function render() {
   renderError = false;
+  const imageMode = $('content').value === 'image';
+  $('text-editor').hidden = imageMode;
+  $('image-editor').hidden = !imageMode;
+  if (imageMode) {
+    raster = null;
+    canvas.height = 90;
+    const ctx = canvas.getContext('2d', {willReadFrequently:true});
+    ctx.fillStyle = '#fff'; ctx.fillRect(0,0,WIDTH,90);
+    $('dimensions').textContent = 'Selecciona una imagen para preparar la impresión.';
+    if (selectedImage && !imageLoading) {
+      const {height} = imageSize(selectedImage.naturalWidth,selectedImage.naturalHeight);
+      canvas.height = height;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,WIDTH,height);
+      ctx.drawImage(selectedImage,0,0,WIDTH,Math.max(1,Math.round(selectedImage.naturalHeight * WIDTH / selectedImage.naturalWidth)));
+      const image = ctx.getImageData(0,0,WIDTH,height);
+      const result = monochrome(image.data,WIDTH,height,Number($('threshold').value));
+      image.data.set(result.pixels); ctx.putImageData(image,0,0);
+      raster = result.bytes;
+      $('dimensions').textContent = `Imagen · ${WIDTH} × ${height} px · previsualización del envío`;
+    }
+    updateControls();
+    return;
+  }
   const size = Number($('size').value);
   const font = `${size}px sans-serif`;
   let ctx = canvas.getContext('2d', {willReadFrequently:true});
@@ -76,33 +107,68 @@ $('connect').addEventListener('click', async () => {
   if (uiBusy) return;
   if (printer.connected) { printer.disconnect(); message('Impresora desconectada.'); return; }
   uiBusy = true; updateControls();
+  let testing = false;
   try {
     await printer.connect();
-    message('Impresora conectada. Ya puedes imprimir tu nota.');
+    testing = true;
+    message('Prueba inicial: avanzando y retrocediendo el papel unos 3 mm…');
+    await printer.testPaper();
+    message('Prueba de papel completada: avance y retroceso confirmados por protocolo. Comprueba el movimiento; ya puedes imprimir.');
   } catch (error) {
-    message(error.name === 'NotFoundError' ? 'Selección cancelada o impresora no encontrada. Puedes intentarlo de nuevo.' : `No se pudo conectar: ${error.message}`, true);
+    message(testing ? `Falló la prueba inicial: ${error.message} No se reintentará automáticamente; revisa el papel antes de reconectar.` : error.name === 'NotFoundError' ? 'Selección cancelada o impresora no encontrada. Puedes intentarlo de nuevo.' : `No se pudo conectar: ${error.message}`, true);
   } finally { uiBusy = false; updateControls(); }
 });
 
-async function send(feed = false) {
-  if (uiBusy || !printer.connected || (!feed && (!raster || !text.value.trim()))) return;
+async function send() {
+  if (uiBusy || imageLoading || !printer.connected || !raster || renderError || ($('content').value === 'text' && !text.value.trim())) return;
   uiBusy = true; updateControls();
   $('progress').hidden = false; $('progress').value = 0;
-  message(feed ? 'Preparando avance de papel…' : 'Comprobando la impresora…');
+  message('Comprobando la impresora…');
   try {
-    const result = await printer.print(feed ? new Uint8Array(ROW_BYTES * 40) : raster.slice(), feed ? 40 : canvas.height, value => {
+    const result = await printer.print(raster.slice(), canvas.height, value => {
       $('progress').value = value;
       message(value < 1 ? `Enviando… ${Math.round(value * 100)} %` : 'Datos enviados. Esperando confirmación de la impresora…');
     });
     message(result === 'confirmed'
-      ? `${feed ? 'Avance' : 'Trabajo'} confirmado por la impresora. Comprueba el resultado en papel.`
+      ? 'Trabajo confirmado por la impresora. Comprueba el resultado en papel.'
       : 'Datos enviados, pero sin confirmación de finalización. Se ha desconectado por seguridad; revisa el papel antes de reconectar y repetir.', result !== 'confirmed');
   } catch (error) { message(`${error.message} No se reintentará automáticamente.`, true); }
   finally { uiBusy = false; $('progress').hidden = true; updateControls(); }
 }
 
 $('print').addEventListener('click', () => send());
-$('feed').addEventListener('click', () => send(true));
+async function move(direction) {
+  if (uiBusy || !printer.connected) return;
+  const distance = Number($('distance').value);
+  if (!Number.isInteger(distance) || distance < 1 || distance > 30) {
+    message('Escoge una distancia entera entre 1 y 30 mm.',true);
+    return;
+  }
+  uiBusy = true; updateControls();
+  message(direction === 'forward' ? 'Avanzando papel…' : 'Retrocediendo papel…');
+  try {
+    await printer.movePaper(direction,distance);
+    message(`${direction === 'forward' ? 'Avance' : 'Retroceso'} de ${distance} mm aproximadamente confirmado por protocolo. Comprueba el papel.`);
+  } catch (error) { message(`${error.message} No se reintentará automáticamente.`,true); }
+  finally { uiBusy = false; updateControls(); }
+}
+$('feed').addEventListener('click', () => move('forward'));
+$('retract').addEventListener('click', () => move('backward'));
+$('distance').addEventListener('input',updateControls);
+$('content').addEventListener('change',render);
+$('threshold').addEventListener('input',render);
+$('image-file').addEventListener('change',async () => {
+  selectedImage = null;
+  const file = $('image-file').files[0];
+  if (!file) { $('image-status').textContent = ''; render(); return; }
+  imageLoading = true; render();
+  $('image-status').textContent = 'Preparando imagen…';
+  try {
+    selectedImage = await loadImage(file);
+    $('image-status').textContent = `${file.name} · procesada solo en este dispositivo`;
+  } catch (error) { $('image-status').textContent = error.message; }
+  finally { imageLoading = false; render(); }
+});
 for (const id of ['text','size','align']) $(id).addEventListener(id === 'text' ? 'input' : 'change', render);
 window.addEventListener('beforeunload', event => {
   if (uiBusy) { event.preventDefault(); event.returnValue = ''; }
