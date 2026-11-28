@@ -19,6 +19,14 @@ Para detener únicamente esta app:
 
 Los cambios en web requieren reconstruir la imagen. Mantener URLs de módulos versionadas para evitar versiones obsoletas en caché del proxy. HTTP por IP permite editar, pero Web Bluetooth en Android requiere HTTPS confiable.
 
+## Imagen automática en GitHub Actions
+
+El workflow `.github/workflows/docker-image.yml` se ejecuta con cada push a `master`. Ejecuta las pruebas unitarias, construye la imagen Linux amd64 y la publica en GitHub Container Registry (GHCR), usando el `GITHUB_TOKEN` automático con permiso `packages: write`, sin secretos adicionales.
+
+Imágenes: `ghcr.io/<propietario>/<repositorio>:master` y `ghcr.io/<propietario>/<repositorio>:sha-<SHA-completo>`, con el nombre del repositorio en minúsculas. No realiza despliegues ni modifica el contenedor de lxc-dev. La visibilidad del paquete depende de los permisos de GitHub; no se cambia automáticamente a público.
+
+El repositorio local todavía no tiene remoto configurado. Para que se ejecute hay que subirlo a un repositorio GitHub con Actions y publicación de paquetes permitidas. El workflow está validado con actionlint y el Dockerfile se ha construido localmente; la publicación real queda pendiente del primer push autorizado.
+
 ## Pruebas
 
     npm ci --ignore-scripts
