@@ -1,0 +1,71 @@
+import { test, expect } from '@playwright/test';
+
+test('editor renders monochrome text and adapts to mobile and desktop', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/');
+  await expect(page.getByRole('heading', {name: 'Texto en papel.'})).toBeVisible();
+  await page.getByLabel('Tu texto').fill('¡Hola, Juan!\nÁrbol, pingüino y ñ.\n\n' + 'palabralarga'.repeat(12));
+  await page.getByLabel('Tamaño de letra').selectOption('32');
+  await page.getByLabel('Alineación').selectOption('center');
+  await expect(page.locator('#preview')).toHaveAttribute('width', '384');
+  const bitmap = await page.locator('#preview').evaluate(canvas => {
+    const pixels = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+    let black = 0, invalid = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] === 0) black++;
+      if (![0,255].includes(pixels[i]) || pixels[i] !== pixels[i+1] || pixels[i] !== pixels[i+2]) invalid++;
+    }
+    return {black, invalid, height: canvas.height};
+  });
+  expect(bitmap.black).toBeGreaterThan(0);
+  expect(bitmap.invalid).toBe(0);
+  expect(bitmap.height).toBeGreaterThan(90);
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({width, height: 850});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(page.getByLabel('Tu texto')).toBeVisible();
+  }
+  await page.getByLabel('Tu texto').fill('');
+  await expect(page.getByRole('button', {name: 'Imprimir texto', exact: true})).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test('plain LAN HTTP explains secure context without disabling editor', async ({ page }) => {
+  await page.goto(process.env.LAN_URL || 'http://192.168.1.128:18081');
+  await expect(page.locator('#compatibility')).toContainText('HTTPS');
+  await expect(page.getByRole('button', {name: 'Conectar impresora'})).toBeDisabled();
+  await page.getByLabel('Tu texto').fill('Sigo pudiendo preparar texto.');
+  await expect(page.locator('#preview')).toBeVisible();
+});
+
+test('secure browser can connect, lock duplicate submissions and report acknowledged print', async ({ page }) => {
+  await page.addInitScript(() => {
+    const device = new EventTarget();
+    device.name = 'MXW01 de prueba';
+    let notify;
+    const reply = (id, payload) => {
+      const b = Uint8Array.from([34,33,id,0,payload.length,0,...payload,0,255]);
+      notify.value = new DataView(b.buffer);
+      notify.dispatchEvent(new Event('characteristicvaluechanged'));
+    };
+    notify = new EventTarget();
+    notify.startNotifications = async () => notify;
+    const control = {async writeValueWithoutResponse(b) {
+      if (b[2] === 0xa1) reply(0xa1,[0,0,0,0,0,0,0,0]);
+      if (b[2] === 0xa9) reply(0xa9,[0]);
+      if (b[2] === 0xad) setTimeout(() => reply(0xaa,[0]),100);
+    }};
+    const data = {async writeValueWithoutResponse() {}};
+    device.gatt = {connected:false, async connect() {this.connected=true;return this;}, async getPrimaryService() {return {async getCharacteristic(uuid) {return uuid.includes('ae01') ? control : uuid.includes('ae02') ? notify : data;}};}, disconnect() {this.connected=false;device.dispatchEvent(new Event('gattserverdisconnected'));}};
+    Object.defineProperty(navigator, 'bluetooth', {value:{async requestDevice() {return device;}}});
+  });
+  await page.goto('/');
+  await page.getByRole('button', {name:'Conectar impresora'}).click();
+  await expect(page.locator('#device-state')).toContainText('MXW01 de prueba');
+  await page.getByRole('button', {name:'Imprimir texto', exact:true}).click();
+  await expect(page.getByRole('button', {name:'Imprimir texto', exact:true})).toBeDisabled();
+  await expect(page.locator('#message')).toContainText('confirmado por la impresora');
+  await page.getByRole('button', {name:'Desconectar'}).click();
+  await expect(page.locator('#device-state')).toHaveText('Desconectada');
+});

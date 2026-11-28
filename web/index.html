@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#193e35">
+  <title>MXW01 · Texto en papel</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js?v=short-notifications-1"></script>
+</head>
+<body>
+  <div class="shell">
+    <header><a class="brand" href="./" aria-label="MXW01 inicio"><span class="brand-icon">▤</span> MXW01 <span class="edition">/ TEXT STUDIO</span></a><span class="version">V1 · PERSONAL</span></header>
+    <main>
+      <section class="intro"><p class="eyebrow">PEQUEÑAS NOTAS, FUERA DE LA PANTALLA</p><h1>Texto en papel.</h1><p>Escribe, revisa y envía a tu mini impresora.<br>Sin cuentas. Sin subir tu contenido.</p></section>
+      <section class="connection" aria-label="Conexión de impresora"><div><span class="dot" id="dot"></span><strong id="device-state" aria-live="polite">Desconectada</strong><p>Bluetooth directo desde este dispositivo</p></div><button id="connect" class="secondary">Conectar impresora</button></section>
+      <p id="compatibility" class="notice" role="note"></p>
+      <div class="workspace">
+        <section class="editor panel" aria-labelledby="editor-heading"><div class="section-title"><h2 id="editor-heading">01 / Tu nota</h2><span>SOLO TEXTO</span></div>
+          <label for="text">Tu texto</label><textarea id="text" maxlength="5000" spellcheck="true" placeholder="¿Qué quieres llevarte al papel?">Una cosa cada vez.
+
+Haz espacio para lo importante.</textarea>
+          <div class="editor-meta"><span>Los saltos de línea se conservan</span><span id="count">0 / 5000</span></div>
+          <div class="controls"><div><label for="size">Tamaño de letra</label><select id="size"><option value="20">Pequeña · 20 px</option><option value="24" selected>Mediana · 24 px</option><option value="32">Grande · 32 px</option></select></div><div><label for="align">Alineación</label><select id="align"><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option></select></div></div>
+          <p class="hint">Una tipografía del dispositivo. El resultado se convierte a blanco y negro antes del envío. Los emojis pueden no reproducirse correctamente.</p>
+        </section>
+        <section class="preview-panel panel" aria-labelledby="preview-heading"><div class="section-title"><h2 id="preview-heading">02 / Vista previa</h2><span>384 PX</span></div><div class="paper-bed"><div class="paper"><canvas id="preview" width="384" height="100" role="img" aria-label="Previsualización del texto en blanco y negro"></canvas></div></div><p id="dimensions" class="dimensions"></p><div class="actions"><button id="print" class="primary" disabled>Imprimir texto</button><button id="feed" class="secondary" disabled>Avanzar papel</button></div><progress id="progress" max="1" value="0" hidden aria-label="Progreso de envío"></progress><p id="message" role="status" aria-live="polite">Prepara tu nota y conecta la impresora cuando estés listo.</p></section>
+      </div>
+    </main>
+    <footer><span>HECHO PARA MXW01</span><span>Tu texto permanece en esta pestaña. No se guarda al cerrarla.</span></footer>
+  </div>
+</body>
+</html>

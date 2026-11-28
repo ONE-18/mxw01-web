@@ -1,0 +1,144 @@
+import { command, ROW_BYTES, SERVICE, UUID } from './protocol.js';
+
+const SERVICES = [SERVICE, '0000af30-0000-1000-8000-00805f9b34fb'];
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+export class Printer {
+  constructor({ bluetooth = globalThis.navigator?.bluetooth, timeout = 7000, completionTimeout, pause = sleep, onState = () => {} } = {}) {
+    Object.assign(this, { bluetooth, timeout, completionTimeout, pause, onState });
+    this.busy = false;
+    this.connecting = false;
+    this.replies = new Map();
+    this.pending = new Map();
+    this.onNotification = event => {
+      const view = event.target.value;
+      if (view.byteLength < 7 || view.getUint8(0) !== 0x22 || view.getUint8(1) !== 0x21) return;
+      const length = view.getUint16(4, true);
+      // MXW01 replies can have one tail byte; outgoing commands use two.
+      // Require the full declared payload and at least one tail byte.
+      if (view.byteLength < length + 7) return;
+      const id = view.getUint8(2);
+      const payload = new Uint8Array(view.buffer, view.byteOffset + 6, length).slice();
+      const pending = this.pending.get(id);
+      if (pending) { this.pending.delete(id); clearTimeout(pending.timer); pending.resolve(payload); }
+      else this.replies.set(id, payload);
+    };
+    this.onDisconnect = () => {
+      for (const {reject, timer} of this.pending.values()) {
+        clearTimeout(timer);
+        reject(new Error('Conexión perdida. El trabajo puede haberse impreso parcialmente; comprueba el papel antes de repetir.'));
+      }
+      this.pending.clear();
+      this.replies.clear();
+      this.onState('disconnected');
+    };
+  }
+
+  get connected() { return Boolean(this.device?.gatt?.connected && this.control); }
+
+  async connect() {
+    if (this.connecting || this.busy) throw new Error('Hay una operación en curso.');
+    if (!this.bluetooth) throw new Error('Web Bluetooth no está disponible en este navegador.');
+    this.connecting = true;
+    this.disconnect();
+    this.onState('connecting');
+    try {
+      // Names/services can vary with firmware. Let the user choose, then validate GATT.
+      this.device = await this.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES });
+      this.device.addEventListener('gattserverdisconnected', this.onDisconnect);
+      const server = await this.device.gatt.connect();
+      let service;
+      for (const uuid of SERVICES) {
+        try { service = await server.getPrimaryService(uuid); break; } catch (error) {
+          if (error.name !== 'NotFoundError') throw error;
+        }
+      }
+      if (!service) throw new Error('El dispositivo no ofrece el servicio de la MXW01.');
+      this.control = await service.getCharacteristic(UUID.control);
+      this.data = await service.getCharacteristic(UUID.data);
+      this.notify = await service.getCharacteristic(UUID.notify);
+      this.notify.addEventListener('characteristicvaluechanged', this.onNotification);
+      await this.notify.startNotifications();
+      this.onState('connected');
+    } catch (error) { this.disconnect(); throw error; }
+    finally { this.connecting = false; }
+  }
+
+  disconnect() {
+    this.notify?.removeEventListener('characteristicvaluechanged', this.onNotification);
+    this.device?.removeEventListener('gattserverdisconnected', this.onDisconnect);
+    this.device?.gatt?.disconnect();
+    this.control = null;
+    this.data = null;
+    this.notify = null;
+    this.onDisconnect();
+  }
+
+  wait(id, timeout = this.timeout) {
+    if (!this.connected) return Promise.reject(new Error('La impresora está desconectada.'));
+    if (this.replies.has(id)) {
+      const payload = this.replies.get(id);
+      this.replies.delete(id);
+      return Promise.resolve(payload);
+    }
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        const error = new Error('La impresora no respondió a tiempo.');
+        error.code = 'TIMEOUT';
+        reject(error);
+      }, timeout);
+      this.pending.set(id, { resolve, reject, timer });
+    });
+  }
+
+  async write(characteristic, bytes) {
+    if (!this.connected) throw new Error('Conexión perdida. Comprueba el papel antes de repetir.');
+    if (characteristic.properties?.writeWithoutResponse === false) {
+      throw new Error('La característica no permite escritura sin respuesta.');
+    }
+    await characteristic.writeValueWithoutResponse(bytes);
+  }
+
+  async print(bytes, height, progress = () => {}) {
+    if (this.busy || this.connecting) throw new Error('Ya hay una operación en curso.');
+    if (!this.connected) throw new Error('Conecta primero la impresora.');
+    if (!(bytes instanceof Uint8Array) || !Number.isInteger(height) || height < 1 || height > 4096 || bytes.length !== height * ROW_BYTES) {
+      throw new Error('Dimensiones de impresión no válidas.');
+    }
+    this.busy = true;
+    this.replies.clear();
+    try {
+      for (const [id, payload] of [[0xb1,[0]], [0xa2,[0x5d]], [0xa1,[0]]]) {
+        await this.write(this.control, command(id, payload));
+        await this.pause(10);
+      }
+      const status = await this.wait(0xa1);
+      if (status.length < 8 || status[6] !== 0) throw new Error('La impresora no está lista. Revisa papel, tapa y alimentación.');
+      await this.write(this.control, command(0xa2, [0x5d]));
+      await this.pause(10);
+      await this.write(this.control, command(0xa9, [height & 255, height >> 8, ROW_BYTES, 0], false));
+      const accepted = await this.wait(0xa9);
+      if (!accepted.length || accepted[0] !== 0) throw new Error('La impresora rechazó el trabajo.');
+      for (let offset = 0; offset < bytes.length; offset += 20) {
+        await this.write(this.data, bytes.subarray(offset, offset + 20));
+        progress(Math.min(1, (offset + 20) / bytes.length));
+      }
+      this.replies.delete(0xaa);
+      await this.write(this.control, command(0xad, [0], false));
+      try {
+        await this.wait(0xaa, this.completionTimeout ?? Math.max(15000, height / 20 * 1000));
+        await this.pause(500);
+        return 'confirmed';
+      } catch (error) {
+        if (error.code !== 'TIMEOUT') throw error;
+        // Close the session so a late completion cannot confirm a subsequent job.
+        this.disconnect();
+        return 'unconfirmed';
+      }
+    } catch (error) {
+      this.disconnect();
+      throw error;
+    } finally { this.busy = false; }
+  }
+}
