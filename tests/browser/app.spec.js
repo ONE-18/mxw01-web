@@ -89,6 +89,17 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
   await page.getByRole('button', {name:'Imprimir texto', exact:true}).click();
   await expect(page.getByRole('button', {name:'Imprimir texto', exact:true})).toBeDisabled();
   await expect(page.locator('#message')).toContainText('confirmado por la impresora');
+  const imageBytes = await page.evaluate(() => {
+    const c=document.createElement('canvas'); c.width=384; c.height=90;
+    const ctx=c.getContext('2d'); ctx.fillStyle='white'; ctx.fillRect(0,0,384,90); ctx.fillStyle='black'; ctx.fillRect(0,0,100,90);
+    return Array.from(Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]),x=>x.charCodeAt(0)));
+  });
+  await page.getByLabel('Contenido a imprimir').selectOption('image');
+  await page.getByLabel('Imagen PNG o JPEG').setInputFiles({name:'print.png',mimeType:'image/png',buffer:Buffer.from(imageBytes)});
+  await expect(page.getByRole('button',{name:'Imprimir imagen',exact:true})).toBeEnabled();
+  await page.getByRole('button',{name:'Imprimir imagen',exact:true}).click();
+  await expect(page.getByLabel('Contenido a imprimir')).toBeDisabled();
+  await expect(page.locator('#message')).toContainText('confirmado por la impresora');
   await page.getByRole('button', {name:'Desconectar'}).click();
   await expect(page.locator('#device-state')).toHaveText('Desconectada');
 });

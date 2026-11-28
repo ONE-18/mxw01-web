@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#193e35">
   <title>MXW01 · Texto en papel</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=paper-controls-1">
-  <script type="module" src="app.js?v=paper-controls-1"></script>
+  <link rel="stylesheet" href="style.css?v=images-1">
+  <script type="module" src="app.js?v=images-1"></script>
 </head>
 <body>
   <div class="shell">
@@ -17,13 +17,17 @@
       <section class="connection" aria-label="Conexión de impresora"><div><span class="dot" id="dot"></span><strong id="device-state" aria-live="polite">Desconectada</strong><p>Bluetooth directo desde este dispositivo</p></div><button id="connect" class="secondary">Conectar impresora</button></section>
       <p id="compatibility" class="notice" role="note"></p>
       <div class="workspace">
-        <section class="editor panel" aria-labelledby="editor-heading"><div class="section-title"><h2 id="editor-heading">01 / Tu nota</h2><span>SOLO TEXTO</span></div>
+        <section class="editor panel" aria-labelledby="editor-heading"><div class="section-title"><h2 id="editor-heading">01 / Tu contenido</h2><span>TEXTO / IMAGEN</span></div>
+          <label for="content">Contenido a imprimir</label><select id="content"><option value="text">Texto</option><option value="image">Imagen</option></select>
+          <div id="text-editor">
           <label for="text">Tu texto</label><textarea id="text" maxlength="5000" spellcheck="true" placeholder="¿Qué quieres llevarte al papel?">Una cosa cada vez.
 
 Haz espacio para lo importante.</textarea>
           <div class="editor-meta"><span>Los saltos de línea se conservan</span><span id="count">0 / 5000</span></div>
           <div class="controls"><div><label for="size">Tamaño de letra</label><select id="size"><option value="20">Pequeña · 20 px</option><option value="24" selected>Mediana · 24 px</option><option value="32">Grande · 32 px</option></select></div><div><label for="align">Alineación</label><select id="align"><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option></select></div></div>
           <p class="hint">Una tipografía del dispositivo. El resultado se convierte a blanco y negro antes del envío. Los emojis pueden no reproducirse correctamente.</p>
+          </div>
+          <div id="image-editor" hidden><label for="image-file">Imagen PNG o JPEG</label><input id="image-file" type="file" accept="image/png,image/jpeg"><p id="image-status" role="status"></p><label for="threshold">Umbral blanco y negro</label><input id="threshold" type="range" min="0" max="255" value="160"><p class="hint">Ajusta el umbral para aclarar u oscurecer. Se conserva la proporción y se adapta a 384 px de ancho. Máximo 10 MB, 24 megapíxeles y 4096 filas. La imagen no sale de tu dispositivo.</p></div>
         </section>
         <section class="preview-panel panel" aria-labelledby="preview-heading"><div class="section-title"><h2 id="preview-heading">02 / Vista previa</h2><span>384 PX</span></div><div class="paper-bed"><div class="paper"><canvas id="preview" width="384" height="100" role="img" aria-label="Previsualización del texto en blanco y negro"></canvas></div></div><p id="dimensions" class="dimensions"></p><div class="actions"><button id="print" class="primary" disabled>Imprimir texto</button></div>
           <div class="paper-controls"><label for="distance">Distancia de papel (mm)</label><input id="distance" type="number" min="1" max="30" step="1" value="5" inputmode="numeric" aria-describedby="motion-hint"><div class="actions"><button id="feed" class="secondary" disabled>Avanzar papel</button><button id="retract" class="secondary" disabled>Retroceder papel</button></div><p class="hint" id="motion-hint">De 1 a 30 mm por movimiento, aproximadamente. No retrocedas hasta sacar el papel del rodillo.</p></div>

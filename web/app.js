@@ -1,12 +1,15 @@
 import { WIDTH, ROW_BYTES } from './protocol.js';
 import { wrapText } from './layout.js';
-import { Printer } from './printer.js?v=paper-controls-1';
+import { Printer } from './printer.js?v=images-1';
+import { imageSize, monochrome, loadImage } from './image.js?v=images-1';
 
 const $ = id => document.getElementById(id);
 const text = $('text'), canvas = $('preview');
 let raster = null;
 let uiBusy = false;
 let renderError = false;
+let selectedImage = null;
+let imageLoading = false;
 const supported = window.isSecureContext && Boolean(navigator.bluetooth);
 const printer = new Printer({onState(state) {
   $('device-state').textContent = state === 'connected' ? (printer.device.name || 'MXW01 conectada') : state === 'connecting' ? 'Conectando…' : 'Desconectada';
@@ -28,16 +31,41 @@ function message(content, error = false) {
 function updateControls() {
   $('connect').disabled = !supported || uiBusy;
   $('connect').textContent = printer.connected ? 'Desconectar' : 'Conectar impresora';
-  $('print').disabled = uiBusy || !printer.connected || !text.value.trim() || renderError;
+  const imageMode = $('content').value === 'image';
+  $('print').textContent = imageMode ? 'Imprimir imagen' : 'Imprimir texto';
+  $('print').disabled = uiBusy || imageLoading || !printer.connected || !raster || (!imageMode && !text.value.trim()) || renderError;
   const distance = Number($('distance').value);
   const validDistance = Number.isInteger(distance) && distance >= 1 && distance <= 30;
   for (const id of ['feed','retract']) $(id).disabled = uiBusy || !printer.connected || !validDistance;
   $('distance').disabled = uiBusy;
-  for (const id of ['text','size','align']) $(id).disabled = uiBusy;
+  for (const id of ['text','size','align','content','image-file','threshold']) $(id).disabled = uiBusy || imageLoading;
 }
 
 function render() {
   renderError = false;
+  const imageMode = $('content').value === 'image';
+  $('text-editor').hidden = imageMode;
+  $('image-editor').hidden = !imageMode;
+  if (imageMode) {
+    raster = null;
+    canvas.height = 90;
+    const ctx = canvas.getContext('2d', {willReadFrequently:true});
+    ctx.fillStyle = '#fff'; ctx.fillRect(0,0,WIDTH,90);
+    $('dimensions').textContent = 'Selecciona una imagen para preparar la impresión.';
+    if (selectedImage && !imageLoading) {
+      const {height} = imageSize(selectedImage.naturalWidth,selectedImage.naturalHeight);
+      canvas.height = height;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,WIDTH,height);
+      ctx.drawImage(selectedImage,0,0,WIDTH,Math.max(1,Math.round(selectedImage.naturalHeight * WIDTH / selectedImage.naturalWidth)));
+      const image = ctx.getImageData(0,0,WIDTH,height);
+      const result = monochrome(image.data,WIDTH,height,Number($('threshold').value));
+      image.data.set(result.pixels); ctx.putImageData(image,0,0);
+      raster = result.bytes;
+      $('dimensions').textContent = `Imagen · ${WIDTH} × ${height} px · previsualización del envío`;
+    }
+    updateControls();
+    return;
+  }
   const size = Number($('size').value);
   const font = `${size}px sans-serif`;
   let ctx = canvas.getContext('2d', {willReadFrequently:true});
@@ -92,7 +120,7 @@ $('connect').addEventListener('click', async () => {
 });
 
 async function send() {
-  if (uiBusy || !printer.connected || !raster || !text.value.trim()) return;
+  if (uiBusy || imageLoading || !printer.connected || !raster || renderError || ($('content').value === 'text' && !text.value.trim())) return;
   uiBusy = true; updateControls();
   $('progress').hidden = false; $('progress').value = 0;
   message('Comprobando la impresora…');
@@ -127,6 +155,20 @@ async function move(direction) {
 $('feed').addEventListener('click', () => move('forward'));
 $('retract').addEventListener('click', () => move('backward'));
 $('distance').addEventListener('input',updateControls);
+$('content').addEventListener('change',render);
+$('threshold').addEventListener('input',render);
+$('image-file').addEventListener('change',async () => {
+  selectedImage = null;
+  const file = $('image-file').files[0];
+  if (!file) { $('image-status').textContent = ''; render(); return; }
+  imageLoading = true; render();
+  $('image-status').textContent = 'Preparando imagen…';
+  try {
+    selectedImage = await loadImage(file);
+    $('image-status').textContent = `${file.name} · procesada solo en este dispositivo`;
+  } catch (error) { $('image-status').textContent = error.message; }
+  finally { imageLoading = false; render(); }
+});
 for (const id of ['text','size','align']) $(id).addEventListener(id === 'text' ? 'input' : 'change', render);
 window.addEventListener('beforeunload', event => {
   if (uiBusy) { event.preventDefault(); event.returnValue = ''; }
