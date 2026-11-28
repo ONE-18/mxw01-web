@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#193e35">
   <title>MXW01 · Texto en papel</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.js?v=short-notifications-1"></script>
+  <link rel="stylesheet" href="style.css?v=paper-controls-1">
+  <script type="module" src="app.js?v=paper-controls-1"></script>
 </head>
 <body>
   <div class="shell">
@@ -25,7 +25,9 @@ Haz espacio para lo importante.</textarea>
           <div class="controls"><div><label for="size">Tamaño de letra</label><select id="size"><option value="20">Pequeña · 20 px</option><option value="24" selected>Mediana · 24 px</option><option value="32">Grande · 32 px</option></select></div><div><label for="align">Alineación</label><select id="align"><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option></select></div></div>
           <p class="hint">Una tipografía del dispositivo. El resultado se convierte a blanco y negro antes del envío. Los emojis pueden no reproducirse correctamente.</p>
         </section>
-        <section class="preview-panel panel" aria-labelledby="preview-heading"><div class="section-title"><h2 id="preview-heading">02 / Vista previa</h2><span>384 PX</span></div><div class="paper-bed"><div class="paper"><canvas id="preview" width="384" height="100" role="img" aria-label="Previsualización del texto en blanco y negro"></canvas></div></div><p id="dimensions" class="dimensions"></p><div class="actions"><button id="print" class="primary" disabled>Imprimir texto</button><button id="feed" class="secondary" disabled>Avanzar papel</button></div><progress id="progress" max="1" value="0" hidden aria-label="Progreso de envío"></progress><p id="message" role="status" aria-live="polite">Prepara tu nota y conecta la impresora cuando estés listo.</p></section>
+        <section class="preview-panel panel" aria-labelledby="preview-heading"><div class="section-title"><h2 id="preview-heading">02 / Vista previa</h2><span>384 PX</span></div><div class="paper-bed"><div class="paper"><canvas id="preview" width="384" height="100" role="img" aria-label="Previsualización del texto en blanco y negro"></canvas></div></div><p id="dimensions" class="dimensions"></p><div class="actions"><button id="print" class="primary" disabled>Imprimir texto</button></div>
+          <div class="paper-controls"><label for="distance">Distancia de papel (mm)</label><input id="distance" type="number" min="1" max="30" step="1" value="5" inputmode="numeric" aria-describedby="motion-hint"><div class="actions"><button id="feed" class="secondary" disabled>Avanzar papel</button><button id="retract" class="secondary" disabled>Retroceder papel</button></div><p class="hint" id="motion-hint">De 1 a 30 mm por movimiento, aproximadamente. No retrocedas hasta sacar el papel del rodillo.</p></div>
+          <progress id="progress" max="1" value="0" hidden aria-label="Progreso de envío"></progress><p id="message" role="status" aria-live="polite">Prepara tu nota y conecta la impresora cuando estés listo.</p></section>
       </div>
     </main>
     <footer><span>HECHO PARA MXW01</span><span>Tu texto permanece en esta pestaña. No se guarda al cerrarla.</span></footer>

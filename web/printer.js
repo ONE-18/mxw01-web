@@ -100,6 +100,50 @@ export class Printer {
     await characteristic.writeValueWithoutResponse(bytes);
   }
 
+  async testPaper() {
+    return this.runPaperMoves([[0xa3,3],[0xa4,3]]);
+  }
+
+  async movePaper(direction, distance) {
+    if (!['forward','backward'].includes(direction)) throw new Error('Dirección de papel no válida.');
+    if (!Number.isInteger(distance) || distance < 1 || distance > 30) throw new Error('La distancia debe ser un entero entre 1 y 30 mm.');
+    return this.runPaperMoves([[direction === 'forward' ? 0xa3 : 0xa4,distance]]);
+  }
+
+  async runPaperMoves(moves) {
+    if (this.busy || this.connecting) throw new Error('Ya hay una operación en curso.');
+    if (!this.connected) throw new Error('Conecta primero la impresora.');
+    this.busy = true;
+    this.replies.clear();
+    try {
+      const standby = async () => {
+        for (let attempt = 0; attempt < 20; attempt++) {
+          this.replies.delete(0xa1);
+          await this.write(this.control, command(0xa1, [0]));
+          const status = await this.wait(0xa1);
+          if (status.length < 8 || status[6] !== 0) throw new Error('Revisa papel, tapa y alimentación antes de probar el motor.');
+          if (status[0] === 0) return;
+          await this.pause(250);
+        }
+        throw new Error('El motor no confirmó detenerse. Revisa la impresora antes de volver a conectar.');
+      };
+      await standby();
+      // MXW01 A3/A4 distances are approximately millimetres, not raster rows.
+      // Keep the automatic test short and wait for standby before reversing.
+      for (const [id,distance] of moves) {
+        this.replies.delete(id);
+        await this.write(this.control, command(id, [distance & 255, distance >> 8]));
+        const accepted = await this.wait(id);
+        if (!accepted.length || accepted[0] !== 0) throw new Error('La impresora rechazó la prueba de papel.');
+        await this.pause(300);
+        await standby();
+      }
+    } catch (error) {
+      this.disconnect();
+      throw error;
+    } finally { this.busy = false; }
+  }
+
   async print(bytes, height, progress = () => {}) {
     if (this.busy || this.connecting) throw new Error('Ya hay una operación en curso.');
     if (!this.connected) throw new Error('Conecta primero la impresora.');

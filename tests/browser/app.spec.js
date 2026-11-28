@@ -51,8 +51,13 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
     };
     notify = new EventTarget();
     notify.startNotifications = async () => notify;
+    window.motorCommands = [];
     const control = {async writeValueWithoutResponse(b) {
       if (b[2] === 0xa1) reply(0xa1,[0,0,0,0,0,0,0,0]);
+      if ([0xa3,0xa4].includes(b[2])) {
+        window.motorCommands.push([b[2],b[6],b[7]]);
+        setTimeout(() => reply(b[2],[0]),100);
+      }
       if (b[2] === 0xa9) reply(0xa9,[0]);
       if (b[2] === 0xad) setTimeout(() => reply(0xaa,[0]),100);
     }};
@@ -63,6 +68,24 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
   await page.goto('/');
   await page.getByRole('button', {name:'Conectar impresora'}).click();
   await expect(page.locator('#device-state')).toContainText('MXW01 de prueba');
+  await expect(page.locator('#message')).toContainText('Prueba inicial');
+  await expect(page.getByRole('button', {name:'Imprimir texto', exact:true})).toBeDisabled();
+  await expect(page.locator('#message')).toContainText('Prueba de papel completada');
+  expect(await page.evaluate(() => window.motorCommands)).toEqual([[0xa3,3,0],[0xa4,3,0]]);
+  await page.getByLabel('Distancia de papel (mm)').fill('12');
+  await page.getByRole('button', {name:'Avanzar papel',exact:true}).click();
+  await expect(page.getByRole('button', {name:'Retroceder papel',exact:true})).toBeDisabled();
+  await expect(page.locator('#message')).toContainText('Avance de 12 mm');
+  await expect(page.getByRole('button', {name:'Retroceder papel',exact:true})).toBeEnabled();
+  await page.getByLabel('Distancia de papel (mm)').fill('5');
+  await page.getByRole('button', {name:'Retroceder papel',exact:true}).click();
+  await expect(page.locator('#message')).toContainText('Retroceso de 5 mm');
+  await expect(page.getByRole('button', {name:'Avanzar papel',exact:true})).toBeEnabled();
+  expect(await page.evaluate(() => window.motorCommands)).toEqual([[0xa3,3,0],[0xa4,3,0],[0xa3,12,0],[0xa4,5,0]]);
+  await page.getByLabel('Distancia de papel (mm)').fill('31');
+  await expect(page.getByRole('button', {name:'Avanzar papel',exact:true})).toBeDisabled();
+  await expect(page.getByRole('button', {name:'Retroceder papel',exact:true})).toBeDisabled();
+  await page.getByLabel('Distancia de papel (mm)').fill('5');
   await page.getByRole('button', {name:'Imprimir texto', exact:true}).click();
   await expect(page.getByRole('button', {name:'Imprimir texto', exact:true})).toBeDisabled();
   await expect(page.locator('#message')).toContainText('confirmado por la impresora');
