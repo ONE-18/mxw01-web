@@ -1,7 +1,7 @@
 import { WIDTH, ROW_BYTES } from './protocol.js';
 import { wrapText } from './layout.js';
 import { Printer } from './printer.js?v=images-1';
-import { imageSize, monochrome, loadImage } from './image.js?v=images-1';
+import { imageSize, monochrome, loadImage } from './image.js?v=tones-1';
 
 const $ = id => document.getElementById(id);
 const text = $('text'), canvas = $('preview');
@@ -38,7 +38,7 @@ function updateControls() {
   const validDistance = Number.isInteger(distance) && distance >= 1 && distance <= 30;
   for (const id of ['feed','retract']) $(id).disabled = uiBusy || !printer.connected || !validDistance;
   $('distance').disabled = uiBusy;
-  for (const id of ['text','size','align','content','image-file','threshold']) $(id).disabled = uiBusy || imageLoading;
+  for (const id of ['text','size','align','content','image-file','threshold','image-mode','rotation','mirror']) $(id).disabled = uiBusy || imageLoading;
 }
 
 function render() {
@@ -53,12 +53,25 @@ function render() {
     ctx.fillStyle = '#fff'; ctx.fillRect(0,0,WIDTH,90);
     $('dimensions').textContent = 'Selecciona una imagen para preparar la impresión.';
     if (selectedImage && !imageLoading) {
-      const {height} = imageSize(selectedImage.naturalWidth,selectedImage.naturalHeight);
+      const rotation = Number($('rotation').value);
+      const swap = rotation === 90 || rotation === 270;
+      const sourceWidth = swap ? selectedImage.naturalHeight : selectedImage.naturalWidth;
+      const sourceHeight = swap ? selectedImage.naturalWidth : selectedImage.naturalHeight;
+      let height;
+      try { ({height} = imageSize(sourceWidth,sourceHeight)); }
+      catch (error) { renderError = true; $('dimensions').textContent = error.message; updateControls(); return; }
+      const drawHeight = Math.max(1,Math.round(sourceHeight * WIDTH / sourceWidth));
       canvas.height = height;
       ctx.fillStyle = '#fff'; ctx.fillRect(0,0,WIDTH,height);
-      ctx.drawImage(selectedImage,0,0,WIDTH,Math.max(1,Math.round(selectedImage.naturalHeight * WIDTH / selectedImage.naturalWidth)));
+      ctx.save();
+      ctx.translate(WIDTH / 2,drawHeight / 2);
+      ctx.scale($('mirror').value === 'horizontal' || $('mirror').value === 'both' ? -1 : 1,$('mirror').value === 'vertical' || $('mirror').value === 'both' ? -1 : 1);
+      ctx.rotate(rotation * Math.PI / 180);
+      const scale = WIDTH / sourceWidth;
+      ctx.drawImage(selectedImage,-selectedImage.naturalWidth * scale / 2,-selectedImage.naturalHeight * scale / 2,selectedImage.naturalWidth * scale,selectedImage.naturalHeight * scale);
+      ctx.restore();
       const image = ctx.getImageData(0,0,WIDTH,height);
-      const result = monochrome(image.data,WIDTH,height,Number($('threshold').value));
+      const result = monochrome(image.data,WIDTH,height,Number($('threshold').value),$('image-mode').value);
       image.data.set(result.pixels); ctx.putImageData(image,0,0);
       raster = result.bytes;
       $('dimensions').textContent = `Imagen · ${WIDTH} × ${height} px · previsualización del envío`;
@@ -157,8 +170,12 @@ $('retract').addEventListener('click', () => move('backward'));
 $('distance').addEventListener('input',updateControls);
 $('content').addEventListener('change',render);
 $('threshold').addEventListener('input',render);
+$('image-mode').addEventListener('change',render);
+for (const id of ['rotation','mirror']) $(id).addEventListener('change',render);
 $('image-file').addEventListener('change',async () => {
   selectedImage = null;
+  $('rotation').value = '0';
+  $('mirror').value = 'none';
   const file = $('image-file').files[0];
   if (!file) { $('image-status').textContent = ''; render(); return; }
   imageLoading = true; render();
