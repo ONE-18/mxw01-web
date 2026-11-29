@@ -2,6 +2,26 @@
 
 Aplicación personal para imprimir texto e imágenes con una MXW01 desde Chrome Android mediante Web Bluetooth. Editor con tres tamaños y alineaciones, ajuste de líneas, previsualización monocroma y movimiento de papel. El contenido se procesa exclusivamente en el navegador y no se conserva al cerrar la pestaña. Sin cuentas, backend de impresión ni historial.
 
+## Instalación como app (PWA)
+
+Primera fase en `features/installable-pwa`, ampliada con recepción desde el menú Compartir de Android. Incluye manifiesto, iconos normales y adaptables, apertura independiente y caché local de la interfaz para poder abrirla sin red después de una primera carga correcta. No es un APK ni una app nativa.
+
+En Chrome para Android, abre la URL HTTPS y usa **Instalar app** cuando el navegador ofrezca la instalación. Si no aparece el botón: menú ⋮ → Añadir a pantalla de inicio → Instalar. La disponibilidad depende del navegador y sus criterios; en iPhone/iPad se puede añadir desde Safari, pero Web Bluetooth no permite imprimir allí. Pendiente validar la instalación y la impresión desde la app instalada en el Android real.
+
+Solo se guardan recursos estáticos de la interfaz: ni notas, ni imágenes seleccionadas, ni trabajos Bluetooth. Cerrar o recargar sigue perdiendo el contenido. No se solicita Bluetooth al instalar; cada conexión sigue siendo manual. Las actualizaciones esperan a que se cierren las ventanas de la app para no sustituir recursos durante una impresión. Al modificar la interfaz hay que incrementar `CACHE` en `web/sw.js` y mantener `ASSETS` sincronizado con las URLs de los módulos. No añadir `skipWaiting` sin un flujo de actualización seguro.
+
+La CSP permite conexiones únicamente al mismo origen para preparar la caché. El service worker sirve los recursos GET enumerados y procesa localmente el POST de Compartir. La instalación en Android fue confirmada por el usuario; la impresión desde la app instalada y la nueva recepción nativa siguen pendientes de comprobación manual.
+
+No se ha creado commit ni push.
+
+## Recibir desde Compartir (Android / Chrome)
+
+El manifiesto registra un Web Share Target POST multipart. El texto compartido (título, texto y enlace, sin duplicados exactos) se pega automáticamente en modo Texto. Una imagen PNG/JPEG se abre automáticamente en modo Imagen con previsualización. Si se comparte imagen con leyenda, tiene prioridad la imagen. Se admite una imagen por envío, máximo 10 MB y 24 megapíxeles; texto máximo 5000 caracteres, sin truncado silencioso. Se mantienen los límites de altura del raster. No conecta Bluetooth ni imprime automáticamente.
+
+El service worker procesa el POST localmente y lo entrega a la página en memoria, sin subirlo al servidor ni escribir contenido en caché, localStorage o IndexedDB. La respuesta lleva `no-store` y el nodo temporal se elimina al consumirlo. Recargar pierde el contenido. El navegador/SO puede mantener su propio estado de navegación. Hace falta haber abierto la app una vez para activar el worker.
+
+Tras desplegar, abrir con conexión y cerrar todas las ventanas/pestañas de la app para activar la actualización. Chrome/Android puede tardar en actualizar los destinos de compartir del WebAPK ya instalado. Si MXW01 no aparece, desinstalar la app y reinstalar desde la URL HTTPS actualizada. La aparición en el selector nativo requiere validación en Android real; los tests ejercitan el POST multipart real en Chromium, no simulan el menú del SO.
+
 ## Impresión de imágenes
 
 Selecciona Imagen en Contenido a imprimir y carga un PNG o JPEG (hasta 10 MB y 24 megapíxeles). Se ajusta proporcionalmente a 384 píxeles de ancho, con máximo 4096 filas y relleno blanco hasta 90 filas para imágenes muy bajas. Transparencias sobre fondo blanco, conversión por luminancia y umbral ajustable de 0 a 255. La previsualización utiliza exactamente el raster enviado a la impresora; no se suben archivos ni se cargan URLs externas. Cambiar a texto conserva la nota y permite volver a la imagen seleccionada durante la misma sesión.

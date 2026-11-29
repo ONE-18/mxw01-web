@@ -1,0 +1,88 @@
+import { test, expect } from '@playwright/test';
+
+async function ready(page) {
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(1);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+}
+
+test('registers a worker, opens offline and never saves user content', async ({ page, context }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await ready(page);
+  await page.getByLabel('Tu texto').fill('NOTA PRIVADA QUE NO DEBE GUARDARSE');
+  const cached = await page.evaluate(async () => {
+    const names = await caches.keys();
+    return (await Promise.all(names.map(async name => (await (await caches.open(name)).keys()).map(r => new URL(r.url).pathname)))).flat();
+  });
+  expect(cached).toContain('/app.js');
+  expect(cached).toContain('/image.js');
+  expect(cached).not.toContain('/unrelated');
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', {name:'Texto en papel.'})).toBeVisible();
+  await expect(page.getByLabel('Tu texto')).not.toHaveValue('NOTA PRIVADA QUE NO DEBE GUARDARSE');
+  await page.getByLabel('Tu texto').fill('Preparada sin red');
+  await expect(page.locator('#dimensions')).toContainText('previsualización del envío');
+  expect(errors).toEqual([]);
+});
+
+test('offers the browser install prompt and hides it after acceptance', async ({ page }) => {
+  await ready(page);
+  await expect(page.getByRole('button', {name:'Instalar app',exact:true})).toBeHidden();
+  await page.evaluate(() => {
+    const event = new Event('beforeinstallprompt', {cancelable:true});
+    event.prompt = async () => { window.installPromptCalls = (window.installPromptCalls || 0) + 1; };
+    event.userChoice = Promise.resolve({outcome:'accepted'});
+    window.dispatchEvent(event);
+  });
+  await page.getByRole('button', {name:'Instalar app',exact:true}).click();
+  expect(await page.evaluate(() => window.installPromptCalls)).toBe(1);
+  await expect(page.getByRole('button', {name:'Instalar app',exact:true})).toBeHidden();
+});
+
+test('explains manual installation and standalone mode without a fake install button', async ({ page }) => {
+  await ready(page);
+  await expect(page.locator('#install-help')).toContainText('Chrome');
+  await expect(page.getByRole('button', {name:'Instalar app',exact:true})).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+  await expect(page.locator('#install-help')).toContainText('instalada');
+});
+
+test('Chromium reports no installability errors', async ({ page, context }) => {
+  await ready(page);
+  const session = await context.newCDPSession(page);
+  const { installabilityErrors } = await session.send('Page.getInstallabilityErrors');
+  expect(installabilityErrors).toEqual([]);
+});
+
+test('publishes an installable standalone manifest with real PNG icons', async ({ page, request }) => {
+  await page.goto('/');
+  const link = page.locator('link[rel="manifest"]');
+  await expect(link).toHaveCount(1);
+  const response = await request.get(await link.getAttribute('href'));
+  expect(response.ok()).toBe(true);
+  expect(response.headers()['content-type']).toContain('application/manifest+json');
+  const manifest = await response.json();
+  expect(manifest.name).toBe('MXW01 · Texto en papel');
+  expect(manifest.short_name).toBe('MXW01');
+  expect(manifest.id).toBe('./');
+  expect(manifest.start_url).toBe('./');
+  expect(manifest.scope).toBe('./');
+  expect(manifest.display).toBe('standalone');
+  expect(manifest.share_target.method).toBe('POST');
+  for (const size of [192, 512]) {
+    const icon = manifest.icons.find(icon => icon.sizes === `${size}x${size}` && icon.purpose === 'any');
+    expect(icon).toBeTruthy();
+    expect(icon.type).toBe('image/png');
+    const response = await request.get(icon.src);
+    expect(response.ok()).toBe(true);
+    expect(response.headers()['content-type']).toContain('image/png');
+    const bytes = await response.body();
+    expect([...bytes.subarray(0, 8)]).toEqual([137,80,78,71,13,10,26,10]);
+    expect(bytes.readUInt32BE(16)).toBe(size);
+    expect(bytes.readUInt32BE(20)).toBe(size);
+  }
+});

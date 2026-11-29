@@ -5,15 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#193e35">
   <title>MXW01 · Texto en papel</title>
-  <link rel="icon" href="data:,">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css?v=images-1">
-  <script type="module" src="app.js?v=transform-1"></script>
+  <script type="module" src="app.js?v=share-1"></script>
+  <script type="module" src="pwa.js?v=1"></script>
 </head>
 <body>
   <div class="shell">
     <header><a class="brand" href="./" aria-label="MXW01 inicio"><span class="brand-icon">▤</span> MXW01 <span class="edition">/ TEXT STUDIO</span></a><span class="version">V1 · PERSONAL</span></header>
     <main>
       <section class="intro"><p class="eyebrow">PEQUEÑAS NOTAS, FUERA DE LA PANTALLA</p><h1>Texto en papel.</h1><p>Escribe, revisa y envía a tu mini impresora.<br>Sin cuentas. Sin subir tu contenido.</p></section>
+      <section class="panel" aria-label="Instalar aplicación"><button id="install-app" class="secondary" hidden>Instalar app</button><p id="install-help" class="notice" role="status"></p></section>
       <section class="connection" aria-label="Conexión de impresora"><div><span class="dot" id="dot"></span><strong id="device-state" aria-live="polite">Desconectada</strong><p>Bluetooth directo desde este dispositivo</p></div><button id="connect" class="secondary">Conectar impresora</button></section>
       <p id="compatibility" class="notice" role="note"></p>
       <div class="workspace">
