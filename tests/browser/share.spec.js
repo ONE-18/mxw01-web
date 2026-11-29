@@ -22,6 +22,7 @@ test('shared text is filled safely, selects text, and never auto-connects', asyn
   await share(page, {title:'Nota',text,url:'https://example.org/'});
   await expect(page.locator('#content')).toHaveValue('text');
   await expect(page.locator('#text')).toHaveValue(`Nota\n${text}\nhttps://example.org/`);
+  await expect(page.getByRole('textbox',{name:'Tu texto',exact:true})).toHaveText(`Nota${text.replaceAll('\n','')}https://example.org/`);
   await expect(page.locator('#dimensions')).toContainText('previsualización del envío');
   await expect(page.locator('#device-state')).toHaveText('Desconectada');
   expect(await page.evaluate(() => window.injected)).toBeUndefined();

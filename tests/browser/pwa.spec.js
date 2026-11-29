@@ -23,7 +23,7 @@ test('registers a worker, opens offline and never saves user content', async ({ 
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading', {name:'Texto en papel.'})).toBeVisible();
-  await expect(page.getByLabel('Tu texto')).not.toHaveValue('NOTA PRIVADA QUE NO DEBE GUARDARSE');
+  await expect(page.getByLabel('Tu texto')).not.toHaveText('NOTA PRIVADA QUE NO DEBE GUARDARSE');
   await page.getByLabel('Tu texto').fill('Preparada sin red');
   await expect(page.locator('#dimensions')).toContainText('previsualización del envío');
   expect(errors).toEqual([]);

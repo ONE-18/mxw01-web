@@ -61,7 +61,8 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
       if (b[2] === 0xa9) reply(0xa9,[0]);
       if (b[2] === 0xad) setTimeout(() => reply(0xaa,[0]),100);
     }};
-    const data = {async writeValueWithoutResponse() {}};
+    window.printBytes=[];
+    const data = {async writeValueWithoutResponse(b) {window.printBytes.push(...b);}};
     device.gatt = {connected:false, async connect() {this.connected=true;return this;}, async getPrimaryService() {return {async getCharacteristic(uuid) {return uuid.includes('ae01') ? control : uuid.includes('ae02') ? notify : data;}};}, disconnect() {this.connected=false;device.dispatchEvent(new Event('gattserverdisconnected'));}};
     Object.defineProperty(navigator, 'bluetooth', {value:{async requestDevice() {return device;}}});
   });
@@ -86,9 +87,20 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
   await expect(page.getByRole('button', {name:'Avanzar papel',exact:true})).toBeDisabled();
   await expect(page.getByRole('button', {name:'Retroceder papel',exact:true})).toBeDisabled();
   await page.getByLabel('Distancia de papel (mm)').fill('5');
+  await page.getByLabel('Modo de edición').selectOption('markdown');
+  await page.getByLabel('Texto Markdown').fill('# Título\n**Negrita** y *cursiva*\n- Café');
+  const expectedRaster=await page.locator('#preview').evaluate(c=>{
+    const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    const bytes=new Uint8Array(c.height*48);
+    for(let i=0;i<c.width*c.height;i++)if(pixels[i*4]===0)bytes[i>>3]|=1<<(i&7);
+    return Array.from(bytes);
+  });
   await page.getByRole('button', {name:'Imprimir texto', exact:true}).click();
+  await expect(page.getByLabel('Modo de edición')).toBeDisabled();
+  await expect(page.getByLabel('Tipografía de la nota')).toBeDisabled();
   await expect(page.getByRole('button', {name:'Imprimir texto', exact:true})).toBeDisabled();
   await expect(page.locator('#message')).toContainText('confirmado por la impresora');
+  expect(await page.evaluate(()=>window.printBytes)).toEqual(expectedRaster);
   const imageBytes = await page.evaluate(() => {
     const c=document.createElement('canvas'); c.width=384; c.height=90;
     const ctx=c.getContext('2d'); ctx.fillStyle='white'; ctx.fillRect(0,0,384,90); ctx.fillStyle='black'; ctx.fillRect(0,0,100,90);

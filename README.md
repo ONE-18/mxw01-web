@@ -1,6 +1,35 @@
 # MXW01 Web — v1
 
-Aplicación personal para imprimir texto e imágenes con una MXW01 desde Chrome Android mediante Web Bluetooth. Editor con tres tamaños y alineaciones, ajuste de líneas, previsualización monocroma y movimiento de papel. El contenido se procesa exclusivamente en el navegador y no se conserva al cerrar la pestaña. Sin cuentas, backend de impresión ni historial.
+Aplicación personal para imprimir texto e imágenes con una MXW01 desde Chrome Android mediante Web Bluetooth. Editor visual con formato, modo Markdown explícito, una familia tipográfica para toda la nota, tres tamaños y alineaciones, ajuste de líneas, previsualización monocroma y movimiento de papel. El contenido se procesa exclusivamente en el navegador y no se conserva al cerrar la pestaña. Sin cuentas, backend de impresión ni historial.
+
+## Editor visual y Markdown
+
+El modo **Visual** es el predeterminado. Selecciona texto y pulsa **Negrita** o **Cursiva** (combinables). **Título 1**, **Título 2** y **Párrafo** afectan al bloque; **Viñetas** y **Lista numerada** crean listas planas. La zona de edición facilita escribir; la vista previa de papel es la referencia exacta del resultado impreso, no la geometría del editor. No hay formato por tamaño/fuente individual, listas anidadas, tablas, enlaces activos ni imágenes dentro de notas.
+
+**Modo de edición → Markdown** permite editar/importar Markdown pegándolo como texto. Se admite `# Título`, `## Subtítulo`, `**negrita**`, `*cursiva*`, `***ambas***`, `- elemento` (también `* elemento`) y `1. elemento`. El formato inline se limita a delimitadores cerrados dentro de la misma línea; no pretende implementar CommonMark completo ni todas sus combinaciones anidadas. Los elementos no admitidos quedan como texto literal. Al volver a Visual se interpreta únicamente ese vocabulario. La conversión normaliza los marcadores de listas y escapa símbolos literales; no conserva byte por byte la sintaxis original. Los párrafos y líneas vacías se conservan.
+
+Pegar desde otra app inserta **solo texto plano**: no importa HTML ni descarga imágenes. HTML, scripts, URLs e imágenes Markdown no se ejecutan ni se cargan. El contenido recibido desde Compartir se abre siempre en Visual como texto literal, sin interpretar Markdown; quien quiera interpretarlo debe elegir Markdown y editarlo explícitamente. No hay conexión ni impresión automática.
+
+**Tipografía de la nota** elige una única familia global: Sans (sin remates), Serif (con remates) o Mono (ancho fijo). Son familias genéricas locales del navegador, disponibles sin red; el aspecto concreto, los glifos y la síntesis de negrita/cursiva dependen del dispositivo. No se incluyen fuentes descargadas, manuscritas ni servicios externos. El tamaño y la alineación son también globales; los títulos escalan el tamaño base. Emojis, escritura compleja y glifos ausentes requieren comprobar la vista previa en el dispositivo final.
+
+La composición mide el texto con cada estilo real del canvas, ajusta palabras y divide palabras largas por grafemas cuando el navegador ofrece `Intl.Segmenter`. Reserva margen para los trazos de cursiva y para ascendentes/descendentes. Convierte ese mismo canvas a blanco/negro y empaqueta sus píxeles para BLE: lo previsualizado es lo enviado. El límite sigue siendo **384 px de ancho, 4096 filas y 5000 caracteres** (texto visible en Visual, fuente en Markdown). Un cambio Visual → Markdown que necesite más de 5000 caracteres escapados se rechaza sin perder la nota. Al exceder la altura no se imprime ni se recorta silenciosamente. Nada se guarda al cerrar/recargar.
+
+Implementación sin dependencias de ejecución: modelo y conversión en `web/rich-text.js`, lectura/escritura segura del DOM y controles en `web/editor.js`, medición/dibujo en `web/rich-layout.js`. Los botones usan la API de edición `execCommand` de Chromium (obsoleta en el estándar, aún disponible en Chrome para conservar selección/deshacer); hay que comprobar teclado/selección/IME y ergonomía en Android real. El modelo impreso normaliza listas a un solo nivel.
+
+### Verificación aislada del editor
+
+Rama de trabajo `features/rich-text-editor`; sin commit, push ni despliegue de producción. TDD con fallos observados antes de implementar el parser, el layout, la UI visual, la conservación de literales/énfasis combinado, palabras largas y la expansión de Markdown. Las pruebas adicionales de seguridad/límites cubren también regresiones ya soportadas; no se presentan como fallos nuevos.
+
+```sh
+npm test
+docker build -t mxw01-web:editor-test .
+docker run -d --name mxw01-editor-test --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m --cap-drop ALL --security-opt no-new-privileges:true -p127.0.0.1:18083:8080 mxw01-web:editor-test
+docker run --rm --ipc=host --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e TEST_BASE_URL=http://127.0.0.1:18083 -v "$PWD:/work" -w /work mcr.microsoft.com/playwright:v1.58.2-noble npm run test:browser
+```
+
+Si existe un contenedor de pruebas anterior con ese nombre, retirar **solo `mxw01-editor-test`** antes de recrearlo. No usar los puertos de producción 18081 ni de la prueba PWA 18082. La prueba LAN de compatibilidad sigue consultando por defecto el servicio HTTP existente en 18081, sin modificarlo.
+
+Verificación de esta rama: **25/25 pruebas Node y 23/23 Chromium aprobadas** (imagen Playwright 1.58.2, destino aislado 18083). Pruebas Node de Markdown/layout y regresiones BLE/imágenes; Chromium para botones, ida/vuelta Markdown, familias globales, márgenes sin recorte con títulos/cursivas, 360/1280 px, límites, pegado seguro, Compartir multipart real, uso offline y ausencia de persistencia. La prueba GATT simulada compara todos los bytes enviados con los píxeles de una nota formateada. No sustituye una impresión física ni valida el menú nativo de Android. El worker sube a caché `mxw01-shell-v3`, incluye los tres módulos nuevos y mantiene las actualizaciones sin `skipWaiting`.
 
 ## Instalación como app (PWA)
 
@@ -87,6 +116,6 @@ Ancho 384 px, 48 bytes/fila, bits LSB primero. Secuencia B1/A2/A1/A2/A9, datos A
 
 Se prueban servicios AE30 y AF30; el selector permite elegir el dispositivo y después valida características AE01/AE02/AE03. Sin garantía de compatibilidad con otras impresoras. Una confirmación AA es un reconocimiento de protocolo, no una comprobación óptica del papel.
 
-Máximo 5000 caracteres y 4096 filas, sin reintentos automáticos. Ante error o falta de confirmación se desconecta: comprobar papel antes de repetir para evitar duplicados parciales. Mantener abierta la página durante el trabajo. La fuente sans-serif depende del dispositivo, pero vista previa y envío usan el mismo raster. Emojis y glifos no disponibles pueden no reproducirse. La interfaz es adaptable a PC; Bluetooth Windows/Linux queda fuera de la validación v1.
+Máximo 5000 caracteres y 4096 filas, sin reintentos automáticos. Ante error o falta de confirmación se desconecta: comprobar papel antes de repetir para evitar duplicados parciales. Mantener abierta la página durante el trabajo. La familia tipográfica elegida depende del dispositivo, pero vista previa y envío usan el mismo raster. Emojis y glifos no disponibles pueden no reproducirse. La interfaz es adaptable a PC; Bluetooth Windows/Linux queda fuera de la validación v1.
 
 Las imágenes se desarrollan en `features/image-printing`; no se fusiona ni despliega automáticamente esta rama. Para pruebas aisladas puede usarse `TEST_BASE_URL` en Playwright; `LAN_URL` permite cambiar el destino HTTP no seguro de su prueba de compatibilidad.

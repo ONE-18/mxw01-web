@@ -1,9 +1,9 @@
 // Incrementar la versión al cambiar cualquier recurso de la aplicación.
-const CACHE = 'mxw01-shell-v2';
+const CACHE = 'mxw01-shell-v3';
 const ASSETS = [
-  './', './index.html', './style.css?v=images-1', './app.js?v=share-1',
-  './protocol.js', './layout.js', './printer.js?v=images-1', './image.js?v=tones-1',
-  './pwa.js?v=1', './manifest.webmanifest', './icons/icon-192.png',
+  './', './index.html', './style.css?v=editor-1', './app.js?v=editor-1',
+  './protocol.js', './layout.js', './editor.js?v=editor-1', './rich-text.js?v=editor-1', './rich-layout.js?v=editor-1', './printer.js?v=images-1', './image.js?v=tones-1',
+  './pwa.js?v=editor-1', './manifest.webmanifest', './icons/icon-192.png',
   './icons/icon-512.png', './icons/maskable-512.png',
 ];
 const assetURLs = new Set(ASSETS.map(path => new URL(path, self.registration.scope).href));

@@ -1,10 +1,12 @@
 import { WIDTH, ROW_BYTES } from './protocol.js';
-import { wrapText } from './layout.js';
+import { layoutRichText, drawRichText } from './rich-layout.js?v=editor-1';
+import { createEditor } from './editor.js?v=editor-1';
 import { Printer } from './printer.js?v=images-1';
 import { imageSize, monochrome, loadImage } from './image.js?v=tones-1';
 
 const $ = id => document.getElementById(id);
 const text = $('text'), canvas = $('preview');
+const editor = createEditor(render);
 let raster = null;
 let uiBusy = false;
 let renderError = false;
@@ -33,11 +35,12 @@ function updateControls() {
   $('connect').textContent = printer.connected ? 'Desconectar' : 'Conectar impresora';
   const imageMode = $('content').value === 'image';
   $('print').textContent = imageMode ? 'Imprimir imagen' : 'Imprimir texto';
-  $('print').disabled = uiBusy || imageLoading || !printer.connected || !raster || (!imageMode && !text.value.trim()) || renderError;
+  $('print').disabled = uiBusy || imageLoading || !printer.connected || !raster || (!imageMode && editor.empty) || renderError;
   const distance = Number($('distance').value);
   const validDistance = Number.isInteger(distance) && distance >= 1 && distance <= 30;
   for (const id of ['feed','retract']) $(id).disabled = uiBusy || !printer.connected || !validDistance;
   $('distance').disabled = uiBusy;
+  editor.setDisabled(uiBusy || imageLoading);
   for (const id of ['text','size','align','content','image-file','threshold','image-mode','rotation','mirror']) $(id).disabled = uiBusy || imageLoading;
 }
 
@@ -80,28 +83,22 @@ function render() {
     return;
   }
   const size = Number($('size').value);
-  const font = `${size}px sans-serif`;
   let ctx = canvas.getContext('2d', {willReadFrequently:true});
-  ctx.font = font;
-  const lines = wrapText(text.value, value => ctx.measureText(value).width, WIDTH - 24);
-  const step = Math.ceil(size * 1.4);
-  const height = Math.max(90, lines.length * step + 24);
-  $('count').textContent = `${text.value.length} / 5000`;
-  if (height > 4096) {
-    raster = null;
-    renderError = true;
-    canvas.height = 90;
-    ctx.fillStyle = '#fff'; ctx.fillRect(0,0,WIDTH,90);
-    $('dimensions').textContent = 'El texto supera el máximo de 4096 filas. Acórtalo o reduce la letra.';
-    updateControls();
-    return;
+  let layout;
+  $('count').textContent = `${editor.length} / 5000`;
+  try {
+    layout = layoutRichText(editor.blocks, {size, family:$('font').value, width:WIDTH,
+      measure(value,font) {ctx.font=font;return ctx.measureText(value);}});
+  } catch(error) {
+    raster = null; renderError = true; canvas.height=90;
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,WIDTH,90);
+    $('dimensions').textContent=error.message;updateControls();return;
   }
-  canvas.height = height;
-  ctx = canvas.getContext('2d', {willReadFrequently:true});
-  ctx.fillStyle = '#fff'; ctx.fillRect(0,0,WIDTH,height);
-  ctx.fillStyle = '#000'; ctx.font = font; ctx.textBaseline = 'top'; ctx.textAlign = $('align').value;
-  const x = $('align').value === 'center' ? WIDTH / 2 : $('align').value === 'right' ? WIDTH - 12 : 12;
-  lines.forEach((line,index) => ctx.fillText(line, x, 12 + index * step));
+  const {height,lines}=layout;
+  canvas.height=height;
+  ctx=canvas.getContext('2d',{willReadFrequently:true});
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,WIDTH,height);
+  drawRichText(ctx,layout,$('align').value,WIDTH);
   const image = ctx.getImageData(0,0,WIDTH,height);
   raster = new Uint8Array(height * ROW_BYTES);
   for (let pixel = 0; pixel < WIDTH * height; pixel++) {
@@ -133,7 +130,7 @@ $('connect').addEventListener('click', async () => {
 });
 
 async function send() {
-  if (uiBusy || imageLoading || !printer.connected || !raster || renderError || ($('content').value === 'text' && !text.value.trim())) return;
+  if (uiBusy || imageLoading || !printer.connected || !raster || renderError || ($('content').value === 'text' && editor.empty)) return;
   uiBusy = true; updateControls();
   $('progress').hidden = false; $('progress').value = 0;
   message('Comprobando la impresora…');
@@ -186,7 +183,7 @@ async function selectImage(file) {
   finally { imageLoading = false; render(); }
 }
 $('image-file').addEventListener('change', () => selectImage($('image-file').files[0]));
-for (const id of ['text','size','align']) $(id).addEventListener(id === 'text' ? 'input' : 'change', render);
+for (const id of ['size','align','font']) $(id).addEventListener('change', render);
 window.addEventListener('beforeunload', event => {
   if (uiBusy) { event.preventDefault(); event.returnValue = ''; }
 });
@@ -210,7 +207,7 @@ if (shared) {
       else message('No se pudo preparar la imagen compartida. Revisa el aviso de la imagen.', true);
     } else if (typeof payload.text === 'string') {
       $('content').value = 'text';
-      text.value = payload.text;
+      editor.setPlain(payload.text);
       render();
       message('Texto compartido preparado. Conecta la impresora cuando quieras imprimir.');
     }
