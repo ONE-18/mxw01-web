@@ -172,11 +172,10 @@ $('content').addEventListener('change',render);
 $('threshold').addEventListener('input',render);
 $('image-mode').addEventListener('change',render);
 for (const id of ['rotation','mirror']) $(id).addEventListener('change',render);
-$('image-file').addEventListener('change',async () => {
+async function selectImage(file) {
   selectedImage = null;
   $('rotation').value = '0';
   $('mirror').value = 'none';
-  const file = $('image-file').files[0];
   if (!file) { $('image-status').textContent = ''; render(); return; }
   imageLoading = true; render();
   $('image-status').textContent = 'Preparando imagen…';
@@ -185,9 +184,35 @@ $('image-file').addEventListener('change',async () => {
     $('image-status').textContent = `${file.name} · procesada solo en este dispositivo`;
   } catch (error) { $('image-status').textContent = error.message; }
   finally { imageLoading = false; render(); }
-});
+}
+$('image-file').addEventListener('change', () => selectImage($('image-file').files[0]));
 for (const id of ['text','size','align']) $(id).addEventListener(id === 'text' ? 'input' : 'change', render);
 window.addEventListener('beforeunload', event => {
   if (uiBusy) { event.preventDefault(); event.returnValue = ''; }
 });
 render();
+
+const shared = $('shared-content');
+if (shared) {
+  const encoded = shared.textContent;
+  shared.remove();
+  // Sustituir la entrada POST evita reenvíos al recargar; nada queda en la URL.
+  history.replaceState(null, '', './');
+  try {
+    const payload = JSON.parse(encoded);
+    if (payload.error) message(payload.error, true);
+    else if (payload.image) {
+      $('content').value = 'image';
+      const image = payload.image;
+      const bytes = Uint8Array.from(atob(image.base64), char => char.charCodeAt(0));
+      await selectImage(new File([bytes], image.name, {type:image.type}));
+      if (selectedImage && raster && !renderError) message('Imagen compartida preparada. Conecta la impresora cuando quieras imprimir.');
+      else message('No se pudo preparar la imagen compartida. Revisa el aviso de la imagen.', true);
+    } else if (typeof payload.text === 'string') {
+      $('content').value = 'text';
+      text.value = payload.text;
+      render();
+      message('Texto compartido preparado. Conecta la impresora cuando quieras imprimir.');
+    }
+  } catch { message('No se pudo preparar el contenido compartido.', true); }
+}
