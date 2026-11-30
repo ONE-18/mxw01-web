@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 // Fake GATT only: the real state machine, packet creation and parsing run unchanged.
-function rig({ complete = true, status = 0, disconnect = false, shortFrames = false } = {}) {
+function rig({ complete = true, status = 0, disconnect = false, shortFrames = false, onControl = () => false } = {}) {
   const listeners = new Map();
   const calls = [];
   const device = new EventTarget();
@@ -16,8 +16,10 @@ function rig({ complete = true, status = 0, disconnect = false, shortFrames = fa
   const control = {
     async writeValueWithoutResponse(bytes) {
       calls.push([...bytes]);
+      if (onControl(bytes[2], reply, device)) return;
       if (bytes[2] === 0xa1) reply(0xa1, [0,0,0,0,0,0,status,0]);
       if (bytes[2] === 0xa9) reply(0xa9, [0]);
+      if (bytes[2] === 0xa4) reply(0xa4, [0]);
       if (bytes[2] === 0xad && complete) reply(0xaa, [0]);
     },
   };
@@ -39,7 +41,9 @@ test('sends serial 20-byte chunks and distinguishes completion from missing conf
     const printer = new Printer({bluetooth: fake.bluetooth, timeout: 25, completionTimeout: 25, pause: async () => {}});
     await printer.connect();
     assert.equal(await printer.print(new Uint8Array(48), 1), complete ? 'confirmed' : 'unconfirmed');
-    assert.deepEqual(fake.calls.map(b => b.length), [9,9,9,9,12,20,20,8,9]);
+    assert.deepEqual(fake.calls.map(b => b.length), complete ? [9,9,9,9,12,20,20,8,9,9,10,9] : [9,9,9,9,12,20,20,8,9]);
+    assert.deepEqual(fake.calls.filter(b => b[2] === 0xa4).map(b => b.slice(6,8)), complete ? [[10,0]] : []);
+    assert.deepEqual(fake.calls.slice(9).map(b => b[2]), complete ? [0xa1,0xa4,0xa1] : []);
     printer.disconnect();
   }
 });
@@ -86,6 +90,113 @@ test('rejects invalid raster dimensions before sending any bytes', async () => {
   await assert.rejects(printer.print(new Uint8Array(47), 1), /Dimensiones/);
   assert.equal(fake.calls.length, 0);
   printer.disconnect();
+});
+
+test('completed print with missing retraction ACK is an explicit non-reprint error', async () => {
+  const { Printer } = await import('../web/printer.js');
+  const fake = rig({onControl: id => id === 0xa4});
+  const printer = new Printer({bluetooth:fake.bluetooth, timeout:25, pause:async () => {}});
+  await printer.connect();
+  await assert.rejects(printer.print(new Uint8Array(48),1), /La impresión terminó, pero .*retroceso.*No repitas la impresión/);
+  assert.equal(fake.calls.filter(b => b[2] === 0xa4).length,1);
+  assert.equal(fake.calls.filter(b => b[2] === 0xa9).length,1);
+  assert.equal(printer.connected,false);
+  assert.equal(printer.busy,false);
+});
+
+test('post-print safety failures disconnect without retrying or losing completed-print wording', async t => {
+  const { Printer } = await import('../web/printer.js');
+  for (const scenario of ['reject','empty-ack','status-fault','short-status','busy-before','busy-after','missing-status','disconnect']) {
+    await t.test(scenario, async () => {
+      let completed = false, moved = false;
+      const fake = rig({onControl(id, reply, device) {
+        if (id === 0xad) completed = true;
+        if (id === 0xa4) {
+          moved = true;
+          if (scenario === 'disconnect') { setTimeout(() => { device.gatt.connected = false; device.dispatchEvent(new Event('gattserverdisconnected')); },0); return true; }
+          if (scenario === 'reject' || scenario === 'empty-ack') { reply(id, scenario === 'reject' ? [1] : []); return true; }
+        }
+        if (id === 0xa1 && completed) {
+          if (scenario === 'missing-status') return true;
+          const payload = [scenario === 'busy-before' || (scenario === 'busy-after' && moved) ? 2 : 0,0,0,0,0,0,scenario === 'status-fault' ? 1 : 0,0];
+          reply(id, scenario === 'short-status' ? payload.slice(0,7) : payload);
+          return true;
+        }
+      }});
+      const printer = new Printer({bluetooth:fake.bluetooth, timeout:25, pause:async () => {}});
+      await printer.connect();
+      await assert.rejects(printer.print(new Uint8Array(48),1), error => {
+        assert.match(error.message,/La impresión terminó, pero .*retroceso.*No repitas la impresión/);
+        assert.doesNotMatch(error.message,/parcialmente|antes de repetir/);
+        return true;
+      });
+      const expectedMoves = ['reject','empty-ack','busy-after','disconnect'].includes(scenario) ? 1 : 0;
+      assert.equal(fake.calls.filter(b => b[2] === 0xa4).length,expectedMoves);
+      assert.equal(fake.calls.filter(b => b[2] === 0xa9).length,1);
+      assert.equal(printer.connected,false);
+      assert.equal(printer.busy,false);
+    });
+  }
+});
+
+test('print lock remains held through retraction ACK and final standby', async () => {
+  const { Printer } = await import('../web/printer.js');
+  for (const phase of ['ack','standby']) {
+    let release, reached;
+    const ready = new Promise(resolve => { reached = resolve; });
+    let moved = false;
+    const fake = rig({onControl(id, reply) {
+      if (id === 0xa4) moved = true;
+      if ((phase === 'ack' && id === 0xa4) || (phase === 'standby' && moved && id === 0xa1)) {
+        release = () => reply(id, id === 0xa4 ? [0] : [0,0,0,0,0,0,0,0]);
+        reached();
+        return true;
+      }
+    }});
+    const printer = new Printer({bluetooth:fake.bluetooth, timeout:1000, pause:async () => {}});
+    await printer.connect();
+    const printing = printer.print(new Uint8Array(48),1);
+    await ready;
+    assert.equal(printer.busy,true);
+    const count = fake.calls.length;
+    await assert.rejects(printer.print(new Uint8Array(48),1), /operación en curso/);
+    await assert.rejects(printer.movePaper('forward',5), /operación en curso/);
+    await assert.rejects(printer.movePaper('backward',5), /operación en curso/);
+    await assert.rejects(printer.testPaper(), /operación en curso/);
+    await assert.rejects(printer.connect(), /operación en curso/);
+    assert.equal(fake.calls.length,count);
+    release();
+    assert.equal(await printing,'confirmed');
+    assert.equal(printer.busy,false);
+    printer.disconnect();
+  }
+});
+
+test('fresh standby replaces stale A1 and A4 replies and waits for motor idle', async () => {
+  const { Printer } = await import('../web/printer.js');
+  let completed = false, polls = 0, moved = false;
+  const fake = rig({onControl(id, reply) {
+    if (id === 0xad) { completed = true; reply(0xa1,[0,0,0,0,0,0,1,0]); reply(0xa4,[1]); }
+    if (id === 0xa1 && completed && !moved) {
+      reply(id,[++polls === 1 ? 2 : 0,0,0,0,0,0,0,0]);
+      return true;
+    }
+    if (id === 0xa4) { assert.equal(polls,2); moved = true; }
+  }});
+  const printer = new Printer({bluetooth:fake.bluetooth, timeout:25, pause:async () => {}});
+  await printer.connect();
+  assert.equal(await printer.print(new Uint8Array(48),1),'confirmed');
+  assert.equal(fake.calls.filter(b => b[2] === 0xa4).length,1);
+  printer.disconnect();
+});
+
+test('disconnect after AA during settling prevents retraction with completed-print error', async () => {
+  const { Printer } = await import('../web/printer.js');
+  const fake = rig();
+  const printer = new Printer({bluetooth:fake.bluetooth, pause:async ms => {if (ms === 500) printer.disconnect();}});
+  await printer.connect();
+  await assert.rejects(printer.print(new Uint8Array(48),1), /La impresión terminó, pero .*retroceso.*No repitas la impresión/);
+  assert.equal(fake.calls.filter(b => b[2] === 0xa4).length,0);
 });
 
 test('accepts MXW01 notifications with one tail byte rather than two', async () => {

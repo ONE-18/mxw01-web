@@ -116,32 +116,36 @@ export class Printer {
     this.busy = true;
     this.replies.clear();
     try {
-      const standby = async () => {
-        for (let attempt = 0; attempt < 20; attempt++) {
-          this.replies.delete(0xa1);
-          await this.write(this.control, command(0xa1, [0]));
-          const status = await this.wait(0xa1);
-          if (status.length < 8 || status[6] !== 0) throw new Error('Revisa papel, tapa y alimentación antes de probar el motor.');
-          if (status[0] === 0) return;
-          await this.pause(250);
-        }
-        throw new Error('El motor no confirmó detenerse. Revisa la impresora antes de volver a conectar.');
-      };
-      await standby();
-      // MXW01 A3/A4 distances are approximately millimetres, not raster rows.
-      // Keep the automatic test short and wait for standby before reversing.
-      for (const [id,distance] of moves) {
-        this.replies.delete(id);
-        await this.write(this.control, command(id, [distance & 255, distance >> 8]));
-        const accepted = await this.wait(id);
-        if (!accepted.length || accepted[0] !== 0) throw new Error('La impresora rechazó la prueba de papel.');
-        await this.pause(300);
-        await standby();
-      }
+      await this.#paperMoves(moves);
     } catch (error) {
       this.disconnect();
       throw error;
     } finally { this.busy = false; }
+  }
+
+  // Shared under the caller's busy lock; never calls the public motion API.
+  async #paperMoves(moves) {
+    const standby = async () => {
+      for (let attempt = 0; attempt < 20; attempt++) {
+        this.replies.delete(0xa1);
+        await this.write(this.control, command(0xa1, [0]));
+        const status = await this.wait(0xa1);
+        if (status.length < 8 || status[6] !== 0) throw new Error('Revisa papel, tapa y alimentación antes de probar el motor.');
+        if (status[0] === 0) return;
+        await this.pause(250);
+      }
+      throw new Error('El motor no confirmó detenerse. Revisa la impresora antes de volver a conectar.');
+    };
+    await standby();
+    // A3/A4 distances are approximately millimetres, not raster rows.
+    for (const [id, distance] of moves) {
+      this.replies.delete(id);
+      await this.write(this.control, command(id, [distance & 255, distance >> 8]));
+      const accepted = await this.wait(id);
+      if (!accepted.length || accepted[0] !== 0) throw new Error('La impresora rechazó la prueba de papel.');
+      await this.pause(300);
+      await standby();
+    }
   }
 
   async print(bytes, height, progress = () => {}) {
@@ -172,14 +176,19 @@ export class Printer {
       await this.write(this.control, command(0xad, [0], false));
       try {
         await this.wait(0xaa, this.completionTimeout ?? Math.max(15000, height / 20 * 1000));
-        await this.pause(500);
-        return 'confirmed';
       } catch (error) {
         if (error.code !== 'TIMEOUT') throw error;
         // Close the session so a late completion cannot confirm a subsequent job.
         this.disconnect();
         return 'unconfirmed';
       }
+      try {
+        await this.pause(500);
+        await this.#paperMoves([[0xa4, 10]]);
+      } catch (error) {
+        throw new Error('La impresión terminó, pero no se confirmó el retroceso automático de 10 mm. No repitas la impresión; comprueba el papel antes de volver a conectar.', {cause: error});
+      }
+      return 'confirmed';
     } catch (error) {
       this.disconnect();
       throw error;
