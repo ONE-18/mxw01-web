@@ -5,7 +5,8 @@ export function imageSize(width, height) {
   return {width:384,height:Math.max(90,scaled)};
 }
 
-export function monochrome(rgba, width, height, threshold = 160, mode = 'threshold') {
+export function monochrome(rgba, width, height, threshold = 160, mode = 'threshold', invert = false) {
+  if (typeof invert !== 'boolean') throw new Error('La inversión debe ser un booleano.');
   if (!['threshold','ordered','floyd'].includes(mode)) throw new Error('Modo de imagen no válido.');
   if (!Number.isInteger(threshold) || threshold < 0 || threshold > 255) throw new Error('El umbral debe estar entre 0 y 255.');
   if (!Number.isInteger(width) || width < 8 || width % 8 || !Number.isInteger(height) || height < 1 || rgba.length !== width * height * 4) throw new Error('Dimensiones de raster no válidas.');
@@ -31,8 +32,10 @@ export function monochrome(rgba, width, height, threshold = 160, mode = 'thresho
         if (x+1 < width) tones[pixel+width+1] += error /16;
       }
     }
-    if (black) bytes[pixel >> 3] |= 1 << (pixel & 7);
-    pixels[i] = pixels[i+1] = pixels[i+2] = black ? 0 : 255;
+    // Invertir la salida, no el error difundido: negativo exacto en los tres modos.
+    const outputBlack = invert ? !black : black;
+    if (outputBlack) bytes[pixel >> 3] |= 1 << (pixel & 7);
+    pixels[i] = pixels[i+1] = pixels[i+2] = outputBlack ? 0 : 255;
     pixels[i+3] = 255;
   }
   return {bytes,pixels};

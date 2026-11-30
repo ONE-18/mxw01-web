@@ -2,7 +2,7 @@ import { WIDTH, ROW_BYTES } from './protocol.js';
 import { layoutRichText, drawRichText } from './rich-layout.js?v=toast-3';
 import { createEditor } from './editor.js';
 import { Printer } from './printer.js?v=images-1';
-import { imageSize, monochrome, loadImage } from './image.js?v=tones-1';
+import { imageSize, monochrome, loadImage } from './image.js?v=inversion-1';
 
 const $ = id => document.getElementById(id);
 const text = $('text'), canvas = $('preview');
@@ -41,7 +41,7 @@ function updateControls() {
   for (const id of ['feed','retract']) $(id).disabled = uiBusy || !printer.connected || !validDistance;
   $('distance').disabled = uiBusy;
   editor.setDisabled(uiBusy || imageLoading);
-  for (const id of ['text','size','align','content','image-file','threshold','image-mode','rotation','mirror']) $(id).disabled = uiBusy || imageLoading;
+  for (const id of ['text','size','align','content','image-file','threshold','image-mode','rotation','mirror','invert']) $(id).disabled = uiBusy || imageLoading;
 }
 
 function render() {
@@ -73,10 +73,12 @@ function render() {
       const scale = WIDTH / sourceWidth;
       ctx.drawImage(selectedImage,-selectedImage.naturalWidth * scale / 2,-selectedImage.naturalHeight * scale / 2,selectedImage.naturalWidth * scale,selectedImage.naturalHeight * scale);
       ctx.restore();
-      const image = ctx.getImageData(0,0,WIDTH,height);
-      const result = monochrome(image.data,WIDTH,height,Number($('threshold').value),$('image-mode').value);
+      // Convertir solo las filas de imagen; el relleno mínimo de papel queda blanco.
+      const image = ctx.getImageData(0,0,WIDTH,drawHeight);
+      const result = monochrome(image.data,WIDTH,drawHeight,Number($('threshold').value),$('image-mode').value,$('invert').checked);
       image.data.set(result.pixels); ctx.putImageData(image,0,0);
-      raster = result.bytes;
+      raster = new Uint8Array(height * ROW_BYTES);
+      raster.set(result.bytes);
       $('dimensions').textContent = `Imagen · ${WIDTH} × ${height} px · previsualización del envío`;
     }
     updateControls();
@@ -169,11 +171,12 @@ $('distance').addEventListener('input',updateControls);
 $('content').addEventListener('change',render);
 $('threshold').addEventListener('input',render);
 $('image-mode').addEventListener('change',render);
-for (const id of ['rotation','mirror']) $(id).addEventListener('change',render);
+for (const id of ['rotation','mirror','invert']) $(id).addEventListener('change',render);
 async function selectImage(file) {
   selectedImage = null;
   $('rotation').value = '0';
   $('mirror').value = 'none';
+  $('invert').checked = false;
   if (!file) { $('image-status').textContent = ''; render(); return; }
   imageLoading = true; render();
   $('image-status').textContent = 'Preparando imagen…';
