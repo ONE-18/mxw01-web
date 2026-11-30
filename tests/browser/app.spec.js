@@ -104,8 +104,8 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
   await expect(page.getByLabel('Tipografía de la nota')).toBeDisabled();
   await expect(page.getByRole('button', {name:'Imprimir texto', exact:true})).toBeDisabled();
   await expect(page.locator('#message')).toContainText('confirmado por la impresora');
-  await expect(page.locator('#message')).toContainText('retroceso automático de 10 mm');
-  expect(await page.evaluate(() => window.motorCommands.slice(4))).toEqual([[0xa4,10,0]]);
+  await expect(page.locator('#message')).toContainText('retroceso automático de 5 mm');
+  expect(await page.evaluate(() => window.motorCommands.slice(4))).toEqual([[0xa4,5,0]]);
   expect(await page.evaluate(()=>window.printBytes)).toEqual(expectedRaster);
   const imageBytes = await page.evaluate(() => {
     const c=document.createElement('canvas'); c.width=384; c.height=24;
@@ -135,8 +135,8 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
     await expect(page.getByLabel('Contenido a imprimir')).toBeDisabled();
     await expect(page.getByRole('checkbox',{name:'Invertir colores',exact:true})).toBeDisabled();
     await expect(page.locator('#message')).toContainText('confirmado por la impresora');
-    await expect(page.locator('#message')).toContainText('retroceso automático de 10 mm');
-    expect(await page.evaluate(() => window.motorCommands.slice(4))).toEqual(Array.from({length:['threshold','ordered','floyd'].indexOf(mode)+2}, () => [0xa4,10,0]));
+    await expect(page.locator('#message')).toContainText('retroceso automático de 5 mm');
+    expect(await page.evaluate(() => window.motorCommands.slice(4))).toEqual(Array.from({length:['threshold','ordered','floyd'].indexOf(mode)+2}, () => [0xa4,5,0]));
     expect(await page.evaluate(()=>window.printBytes)).toEqual(inverted);
     await expect(page.getByRole('checkbox',{name:'Invertir colores',exact:true})).toBeEnabled();
     await page.getByRole('checkbox',{name:'Invertir colores',exact:true}).uncheck();
@@ -144,11 +144,11 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
   await page.evaluate(() => { window.rejectRetraction = true; window.printBytes = []; });
   await page.getByRole('button', {name:'Imprimir imagen', exact:true}).click();
   await expect(page.locator('#message')).toContainText('La impresión terminó, pero');
-  await expect(page.locator('#message')).toContainText('retroceso automático de 10 mm');
+  await expect(page.locator('#message')).toContainText('retroceso automático de 5 mm');
   await expect(page.locator('#message')).toContainText('No repitas la impresión');
   await expect(page.locator('#message')).not.toContainText('sin confirmación de finalización');
   await expect(page.locator('#message')).toHaveClass('error');
-  expect(await page.evaluate(() => window.motorCommands.slice(4))).toEqual(Array.from({length:5}, () => [0xa4,10,0]));
+  expect(await page.evaluate(() => window.motorCommands.slice(4))).toEqual(Array.from({length:5}, () => [0xa4,5,0]));
   expect(await page.evaluate(() => window.printBytes.length)).toBeGreaterThan(0);
   await expect(page.getByRole('button', {name:'Imprimir imagen', exact:true})).toBeDisabled();
   await expect(page.locator('#device-state')).toHaveText('Desconectada');

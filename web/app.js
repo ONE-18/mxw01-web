@@ -1,8 +1,8 @@
 import { WIDTH, ROW_BYTES } from './protocol.js';
 import { layoutRichText, drawRichText } from './rich-layout.js?v=toast-3';
 import { createEditor } from './editor.js';
-import { Printer } from './printer.js?v=retraction-1';
-import { imageSize, monochrome, loadImage } from './image.js?v=retraction-1';
+import { Printer } from './printer.js?v=retraction-2';
+import { imageSize, monochrome, loadImage } from './image.js?v=retraction-2';
 
 const $ = id => document.getElementById(id);
 const text = $('text'), canvas = $('preview');
@@ -143,7 +143,7 @@ async function send() {
       message(value < 1 ? `Enviando… ${Math.round(value * 100)} %` : 'Datos enviados. Esperando confirmación de la impresora…');
     });
     message(result === 'confirmed'
-      ? 'Trabajo confirmado por la impresora; retroceso automático de 10 mm aproximadamente confirmado por protocolo. Comprueba el resultado en papel.'
+      ? 'Trabajo confirmado por la impresora; retroceso automático de 5 mm aproximadamente confirmado por protocolo. Comprueba el resultado en papel.'
       : 'Datos enviados, pero sin confirmación de finalización. Se ha desconectado por seguridad; revisa el papel antes de reconectar y repetir.', result !== 'confirmed');
   } catch (error) { message(`${error.message} No se reintentará automáticamente.`, true); }
   finally { uiBusy = false; $('progress').hidden = true; updateControls(); }

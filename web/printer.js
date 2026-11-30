@@ -184,9 +184,9 @@ export class Printer {
       }
       try {
         await this.pause(500);
-        await this.#paperMoves([[0xa4, 10]]);
+        await this.#paperMoves([[0xa4, 5]]);
       } catch (error) {
-        throw new Error('La impresión terminó, pero no se confirmó el retroceso automático de 10 mm. No repitas la impresión; comprueba el papel antes de volver a conectar.', {cause: error});
+        throw new Error('La impresión terminó, pero no se confirmó el retroceso automático de 5 mm. No repitas la impresión; comprueba el papel antes de volver a conectar.', {cause: error});
       }
       return 'confirmed';
     } catch (error) {

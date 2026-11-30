@@ -42,7 +42,7 @@ test('sends serial 20-byte chunks and distinguishes completion from missing conf
     await printer.connect();
     assert.equal(await printer.print(new Uint8Array(48), 1), complete ? 'confirmed' : 'unconfirmed');
     assert.deepEqual(fake.calls.map(b => b.length), complete ? [9,9,9,9,12,20,20,8,9,9,10,9] : [9,9,9,9,12,20,20,8,9]);
-    assert.deepEqual(fake.calls.filter(b => b[2] === 0xa4).map(b => b.slice(6,8)), complete ? [[10,0]] : []);
+    assert.deepEqual(fake.calls.filter(b => b[2] === 0xa4).map(b => b.slice(6,8)), complete ? [[5,0]] : []);
     assert.deepEqual(fake.calls.slice(9).map(b => b[2]), complete ? [0xa1,0xa4,0xa1] : []);
     printer.disconnect();
   }

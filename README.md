@@ -73,13 +73,13 @@ Se usa el mismo transporte BLE y confirmación que texto. Validado con pruebas u
 
 ## Retroceso automático después de imprimir
 
-Cada impresión de texto o imagen solicita **un único retroceso de unos 10 mm** (A4, distancia `[10, 0]`) tras recibir AA, esperar 500 ms y comprobar reposo mediante una respuesta A1 nueva (al menos 8 bytes, estado 0 y error 0). Conserva el bloqueo de impresión hasta recibir el ACK del movimiento y confirmar de nuevo reposo. El movimiento manual y la prueba inicial de 3 mm permanecen independientes; no se añaden filas blancas ni avance automático.
+Cada impresión de texto o imagen solicita **un único retroceso de unos 5 mm** (A4, distancia `[5, 0]`) tras recibir AA, esperar 500 ms y comprobar reposo mediante una respuesta A1 nueva (al menos 8 bytes, estado 0 y error 0). Conserva el bloqueo de impresión hasta recibir el ACK del movimiento y confirmar de nuevo reposo. El movimiento manual y la prueba inicial de 3 mm permanecen independientes; no se añaden filas blancas ni avance automático.
 
 Sin confirmación de impresión, con error o desconexión previa no se envía A4. Si la impresión ya terminó pero falla el retroceso o su comprobación, se desconecta y avisa expresamente: **«La impresión terminó, pero … retroceso … No repitas la impresión»**. No hay reintentos de impresión ni de movimiento. AA conserva su interpretación anterior; no se cambia su payload.
 
-**Precaución:** la distancia es aproximada y depende del firmware. Retroceder 10 mm puede sacar el papel del rodillo si queda poco enganchado. Mantén papel suficiente y comprueba el resultado. ACK y reposo acreditan protocolo, no movimiento físico; esta ampliación solo se verifica con GATT simulado, sin acciones sobre la impresora real ni evidencia física o Android.
+**Precaución:** la distancia es aproximada y depende del firmware. Retroceder 5 mm puede sacar el papel del rodillo si queda poco enganchado. Mantén papel suficiente y comprueba el resultado. ACK y reposo acreditan protocolo, no movimiento físico; esta ampliación solo se verifica con GATT simulado, sin acciones sobre la impresora real ni evidencia física o Android.
 
-Desarrollo aislado en `features/post-print-retraction` desde `master` (`7bd2055`), sin commit, push ni despliegue en producción. Shell, transporte y registro del worker versionados como `retraction-1`, caché `mxw01-shell-retraction-1`, ASSETS sincronizado, sin `skipWaiting`. Contenedor exclusivo `mxw01-retraction-test`, imagen `mxw01-web:retraction-test`, loopback **18087**, filesystem read-only, tmpfs y sin capabilities:
+Desarrollo aislado en `features/post-print-retraction` desde `master` (`7bd2055`), sin commit, push ni despliegue en producción. Shell, transporte y registro del worker versionados como `retraction-2`, caché `mxw01-shell-retraction-2`, ASSETS sincronizado, sin `skipWaiting`. Contenedor exclusivo `mxw01-retraction-test`, imagen `mxw01-web:retraction-test`, loopback **18087**, filesystem read-only, tmpfs y sin capabilities:
 
 ```sh
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work node:22.22.0-alpine sh -c 'npm run build && npm test'
