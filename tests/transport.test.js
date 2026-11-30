@@ -48,6 +48,62 @@ test('sends serial 20-byte chunks and distinguishes completion from missing conf
   }
 });
 
+test('post-print retraction defaults to the exported setting and accepts a custom distance', async () => {
+  const { Printer, POST_PRINT_RETRACTION_MM } = await import('../web/printer.js');
+  assert.equal(POST_PRINT_RETRACTION_MM,5);
+  for (const distance of [undefined,7,30]) {
+    const fake = rig();
+    const printer = new Printer({bluetooth:fake.bluetooth, postPrintRetractionMm:distance, pause:async () => {}});
+    assert.equal(printer.postPrintRetractionMm,distance ?? POST_PRINT_RETRACTION_MM);
+    await printer.connect();
+    assert.equal(await printer.print(new Uint8Array(48),1),'confirmed');
+    assert.deepEqual(fake.calls.filter(b => b[2] === 0xa4).map(b => b.slice(6,8)),[[distance ?? POST_PRINT_RETRACTION_MM,0]]);
+    printer.disconnect();
+  }
+});
+
+test('zero disables post-print motion and settling without changing completion semantics', async () => {
+  const { Printer } = await import('../web/printer.js');
+  for (const complete of [true,false]) {
+    const fake = rig({complete});
+    const pauses = [];
+    const printer = new Printer({bluetooth:fake.bluetooth, postPrintRetractionMm:0, completionTimeout:25, pause:async ms => pauses.push(ms)});
+    await printer.connect();
+    assert.equal(await printer.print(new Uint8Array(48),1),complete ? 'confirmed' : 'unconfirmed');
+    assert.deepEqual(fake.calls.map(b => b.length),[9,9,9,9,12,20,20,8,9]);
+    assert.equal(pauses.includes(500),false);
+    assert.equal(printer.busy,false);
+    assert.equal(printer.connected,complete);
+    printer.disconnect();
+  }
+});
+
+test('invalid post-print distance fails at construction before Bluetooth access or commands', async () => {
+  const { Printer } = await import('../web/printer.js');
+  const fake = rig();
+  let requests = 0;
+  const bluetooth = {async requestDevice() { requests++; return fake.bluetooth.requestDevice(); }};
+  for (const postPrintRetractionMm of [-1,31,1.5,NaN,Infinity,-Infinity,'5','',null,true,{},[]]) {
+    assert.throws(() => new Printer({bluetooth,postPrintRetractionMm}), /entero entre 0 y 30 mm/);
+  }
+  assert.equal(requests,0);
+  assert.deepEqual(fake.calls,[]);
+});
+
+test('custom post-print retraction failure names the configured distance and retains its cause', async () => {
+  const { Printer } = await import('../web/printer.js');
+  const fake = rig({onControl:id => id === 0xa4});
+  const printer = new Printer({bluetooth:fake.bluetooth, postPrintRetractionMm:7, timeout:25, pause:async () => {}});
+  await printer.connect();
+  await assert.rejects(printer.print(new Uint8Array(48),1), error => {
+    assert.match(error.message,/retroceso automático de 7 mm.*No repitas la impresión/);
+    assert.equal(error.cause.code,'TIMEOUT');
+    return true;
+  });
+  assert.deepEqual(fake.calls.filter(b => b[2] === 0xa4).map(b => b.slice(6,8)),[[7,0]]);
+  assert.equal(printer.connected,false);
+});
+
 test('rejects overlapping jobs without sending a second request', async () => {
   const { Printer } = await import('../web/printer.js');
   const fake = rig();

@@ -1,11 +1,17 @@
 import { command, ROW_BYTES, SERVICE, UUID } from './protocol.js';
 
+// Ajuste único del retroceso automático: entero de 0 a 30 mm; 0 lo desactiva.
+export const POST_PRINT_RETRACTION_MM = 5;
+
 const SERVICES = [SERVICE, '0000af30-0000-1000-8000-00805f9b34fb'];
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export class Printer {
-  constructor({ bluetooth = globalThis.navigator?.bluetooth, timeout = 7000, completionTimeout, pause = sleep, onState = () => {} } = {}) {
-    Object.assign(this, { bluetooth, timeout, completionTimeout, pause, onState });
+  constructor({ bluetooth = globalThis.navigator?.bluetooth, timeout = 7000, completionTimeout, pause = sleep, onState = () => {}, postPrintRetractionMm = POST_PRINT_RETRACTION_MM } = {}) {
+    if (!Number.isInteger(postPrintRetractionMm) || postPrintRetractionMm < 0 || postPrintRetractionMm > 30) {
+      throw new Error('El retroceso automático debe ser un entero entre 0 y 30 mm.');
+    }
+    Object.assign(this, { bluetooth, timeout, completionTimeout, pause, onState, postPrintRetractionMm });
     this.busy = false;
     this.connecting = false;
     this.replies = new Map();
@@ -182,11 +188,12 @@ export class Printer {
         this.disconnect();
         return 'unconfirmed';
       }
+      if (this.postPrintRetractionMm === 0) return 'confirmed';
       try {
         await this.pause(500);
-        await this.#paperMoves([[0xa4, 5]]);
+        await this.#paperMoves([[0xa4, this.postPrintRetractionMm]]);
       } catch (error) {
-        throw new Error('La impresión terminó, pero no se confirmó el retroceso automático de 5 mm. No repitas la impresión; comprueba el papel antes de volver a conectar.', {cause: error});
+        throw new Error(`La impresión terminó, pero no se confirmó el retroceso automático de ${this.postPrintRetractionMm} mm. No repitas la impresión; comprueba el papel antes de volver a conectar.`, {cause: error});
       }
       return 'confirmed';
     } catch (error) {

@@ -11,6 +11,7 @@ test('registers a worker, opens offline and never saves user content', async ({ 
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await ready(page);
+  expect(await page.evaluate(async () => new URL((await navigator.serviceWorker.ready).active.scriptURL).search)).toBe('?v=retraction-3');
   await page.getByLabel('Tu texto').fill('NOTA PRIVADA QUE NO DEBE GUARDARSE');
   const cached = await page.evaluate(async () => {
     const names = await caches.keys();
@@ -19,9 +20,9 @@ test('registers a worker, opens offline and never saves user content', async ({ 
   expect(cached).toContain('/app.js');
   expect(cached).toContain('/image.js');
   expect(await page.evaluate(async()=>{
-    const cache=await caches.open('mxw01-shell-retraction-1');
+    const cache=await caches.open('mxw01-shell-retraction-3');
     return (await cache.keys()).map(r=>new URL(r.url).pathname+new URL(r.url).search);
-  })).toEqual(expect.arrayContaining(['/app.js?v=retraction-1','/app.css?v=retraction-1','/style.css?v=retraction-1','/pwa.js?v=retraction-1','/printer.js?v=retraction-1','/image.js?v=retraction-1']));
+  })).toEqual(expect.arrayContaining(['/app.js?v=retraction-3','/app.css?v=retraction-3','/style.css?v=retraction-3','/pwa.js?v=retraction-3','/printer.js?v=retraction-3','/image.js?v=retraction-3']));
   expect(cached).not.toContain('/unrelated');
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
   await context.setOffline(true);

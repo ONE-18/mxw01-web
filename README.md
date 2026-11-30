@@ -73,13 +73,25 @@ Se usa el mismo transporte BLE y confirmación que texto. Validado con pruebas u
 
 ## Retroceso automático después de imprimir
 
-Cada impresión de texto o imagen solicita **un único retroceso de unos 5 mm** (A4, distancia `[5, 0]`) tras recibir AA, esperar 500 ms y comprobar reposo mediante una respuesta A1 nueva (al menos 8 bytes, estado 0 y error 0). Conserva el bloqueo de impresión hasta recibir el ACK del movimiento y confirmar de nuevo reposo. El movimiento manual y la prueba inicial de 3 mm permanecen independientes; no se añaden filas blancas ni avance automático.
+Por defecto, cada impresión de texto o imagen solicita **un único retroceso de unos 5 mm** (A4, distancia `[5, 0]`) tras recibir AA, esperar 500 ms y comprobar reposo mediante una respuesta A1 nueva (al menos 8 bytes, estado 0 y error 0). Conserva el bloqueo de impresión hasta recibir el ACK del movimiento y confirmar de nuevo reposo. El movimiento manual y la prueba inicial de 3 mm permanecen independientes; no se añaden filas blancas ni avance automático.
+
+### Cambiar la distancia (sin añadir controles a la interfaz)
+
+Edita únicamente la constante exportada al principio de **`web/printer.js`**:
+
+```js
+export const POST_PRINT_RETRACTION_MM = 5;
+```
+
+Admite un **entero de 0 a 30 mm**; **`0` desactiva** el retroceso automático, la espera de 500 ms y sus comprobaciones de motor posteriores a AA. La confirmación de impresión y su tratamiento de errores se conservan. No afecta al movimiento manual ni a la prueba inicial. No cambies `dist/printer.js`: es un archivo generado. Para pruebas/integraciones, `new Printer({postPrintRetractionMm: 7})` permite otra distancia por instancia; el constructor valida el valor antes de conectar o enviar bytes. `printer.postPrintRetractionMm` conserva el valor elegido al construir; transporte, mensaje de éxito y error de retroceso usan esa misma propiedad, sin otra cifra fija en la interfaz.
+
+Después de editar, ejecuta `npm run build` y reconstruye la imagen del destino autorizado. Para la PWA, incrementa conjuntamente la versión de `web/sw.js` (`CACHE` y `ASSETS`), los módulos importados en `web/app.js`, los recursos de `web/index.html` y el registro de `web/pwa.js` (actualmente `retraction-3`). Tras publicar con autorización, abre con conexión y cierra todas las ventanas/pestañas de la app para que se active la nueva caché; no se utiliza `skipWaiting`. Las pruebas aisladas siguientes no despliegan producción.
 
 Sin confirmación de impresión, con error o desconexión previa no se envía A4. Si la impresión ya terminó pero falla el retroceso o su comprobación, se desconecta y avisa expresamente: **«La impresión terminó, pero … retroceso … No repitas la impresión»**. No hay reintentos de impresión ni de movimiento. AA conserva su interpretación anterior; no se cambia su payload.
 
 **Precaución:** la distancia es aproximada y depende del firmware. Retroceder 5 mm puede sacar el papel del rodillo si queda poco enganchado. Mantén papel suficiente y comprueba el resultado. ACK y reposo acreditan protocolo, no movimiento físico; esta ampliación solo se verifica con GATT simulado, sin acciones sobre la impresora real ni evidencia física o Android.
 
-Desarrollo aislado en `features/post-print-retraction` desde `master` (`7bd2055`), sin commit, push ni despliegue en producción. Shell, transporte y registro del worker versionados como `retraction-2`, caché `mxw01-shell-retraction-2`, ASSETS sincronizado, sin `skipWaiting`. Contenedor exclusivo `mxw01-retraction-test`, imagen `mxw01-web:retraction-test`, loopback **18087**, filesystem read-only, tmpfs y sin capabilities:
+Ajuste configurable desarrollado sin nuevos commits, push ni despliegue en producción, sobre `8314ddc` en `features/post-print-retraction`. La PR #5 ya estaba fusionada al consultar su estado; no se modifica. Shell, transporte y registro del worker versionados como `retraction-3`, caché `mxw01-shell-retraction-3`, ASSETS sincronizado, sin `skipWaiting`. Contenedor exclusivo `mxw01-retraction-test`, imagen `mxw01-web:retraction-test`, loopback **18087**, filesystem read-only, tmpfs y sin capabilities:
 
 ```sh
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work node:22.22.0-alpine sh -c 'npm run build && npm test'
@@ -90,7 +102,7 @@ docker run --rm --ipc=host --network host --user "$(id -u):$(id -g)" -e HOME=/tm
 
 TDD: primero rojo por ausencia de A1/A4/A1; después rojo por mensaje genérico al faltar el ACK; Chromium primero rojo por ausencia del mensaje de retroceso. Un segundo rojo de desconexión asíncrona detectó y eliminó el texto contradictorio de impresión parcial: la causa técnica se conserva en `cause`, no se añade al mensaje visible. Cobertura adicional de regresión: rechazo/ACK vacío, error o longitud inválida de estado, motor ocupado antes y después, respuesta ausente, desconexión, respuestas antiguas A1/A4, bloqueo durante ACK y reposo final, y timeout de impresión sin A4. Texto e imágenes conservan comparación de todos los bytes BLE con el preview.
 
-Resultado final aislado: `npm run build` y build Docker correctos, **49/49 pruebas Node** (41 de nivel superior y 8 subpruebas), **36/36 Chromium**, sin omitidas; `git diff --check` correcto. Node 22.22.0 en contenedor, Playwright 1.58.2. Producción y contenedores de comparación sin modificar.
+Resultado final aislado del ajuste configurable: `npm run build` y build Docker correctos, **53/53 pruebas Node** (45 de nivel superior y 8 subpruebas), **38/38 Chromium**, sin omitidas; `git diff --check` correcto. TDD adicional rojo→verde para constante/valor por defecto y distancias 7/30, desactivación con 0, rechazo de valores inválidos sin Bluetooth/bytes y distancia del mensaje de error. Chromium cambia solo la constante servida a 7/0 y comprueba transporte y mensaje juntos; conserva la cobertura de 5 mm por defecto. Se corrigió una aserción PWA heredada que aún esperaba `retraction-1` y se comprueba el registro `retraction-3`. Node 22.22.0 en contenedor, Playwright 1.58.2. Producción sin modificar; no hay validación física nueva.
 
 ## Movimiento manual de papel
 
