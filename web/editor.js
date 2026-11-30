@@ -1,107 +1,81 @@
-import {parseMarkdown, toMarkdown, plainText} from './rich-text.js?v=editor-1';
-
-const $ = id => document.getElementById(id);
-const plainBlocks = value => value.replace(/\r\n?/g,'\n').split('\n').map(text=>({kind:'p',runs:[{text,bold:false,italic:false}]}));
-
-// Solo se leen nodos de texto y un vocabulario cerrado, nunca HTML como fuente ejecutable.
-export function readVisual(root) {
-  const blocks=[];
-  let current=null;
-  const ensure=kind=>current ||= {kind,runs:[]};
-  const flush=()=>{if(current){if(!current.runs.length)current.runs.push({text:'',bold:false,italic:false});blocks.push(current);current=null;}};
-  function walk(node,kind='p',bold=false,italic=false) {
-    if(node.nodeType===Node.TEXT_NODE) {
-      const parts=node.textContent.replace(/\r\n?/g,'\n').split('\n');
-      parts.forEach((text,i)=>{if(i)flush();ensure(kind);if(text)current.runs.push({text,bold,italic});});
-      return;
-    }
-    if(node.nodeType!==Node.ELEMENT_NODE) return;
-    const tag=node.tagName.toLowerCase();
-    if(['script','style','img','iframe','object'].includes(tag)) return;
-    if(tag==='br') {ensure(kind);flush();return;}
-    const block=['div','p','h1','h2','li'].includes(tag);
-    const next=tag==='li'?(node.parentElement.tagName==='OL'?'ol':'ul'):['h1','h2'].includes(tag)?tag:kind;
-    if(block) {flush();ensure(next);}
-    for(const child of node.childNodes) walk(child,next,bold||tag==='b'||tag==='strong',italic||tag==='i'||tag==='em');
-    if(block) flush();
-  }
-  for(const child of root.childNodes)walk(child);
-  flush();
-  return blocks.length?blocks:plainBlocks('');
-}
-export function writeVisual(root, blocks) {
-  const fragment=document.createDocumentFragment();
-  let list=null, lastKind='';
-  for(const block of blocks) {
-    const listKind=['ul','ol'].includes(block.kind);
-    if(!listKind||lastKind!==block.kind)list=null;
-    if(listKind&&!list){list=document.createElement(block.kind);fragment.append(list);}
-    const element=document.createElement(listKind?'li':['h1','h2'].includes(block.kind)?block.kind:'div');
-    for(const r of block.runs) {
-      let node=document.createTextNode(r.text);
-      if(r.italic){const em=document.createElement('em');em.append(node);node=em;}
-      if(r.bold){const strong=document.createElement('strong');strong.append(node);node=strong;}
-      element.append(node);
-    }
-    if(!element.textContent)element.append(document.createElement('br'));
-    (list||fragment).append(element);lastKind=block.kind;
-  }
-  root.replaceChildren(fragment);
-}
+import Editor from '@toast-ui/editor';
+import '@toast-ui/editor/dist/toastui-editor.css';
+import '@toast-ui/editor/dist/i18n/es-es';
+import DOMPurify from 'dompurify';
+import {plainText,plainHTML,htmlToBlocks,markdownToBlocks} from './rich-text.js';
+import {modelToBlocks} from './print-model.js';
+const $=id=>document.getElementById(id);
 export function createEditor(onChange) {
-  const root=$('visual-text'), source=$('text'), mode=$('editor-mode');
-  let blocks=plainBlocks(source.value), last=blocks, composing=false;
-  writeVisual(root,blocks);
-  function sync() {
-    blocks=mode.value==='markdown'?parseMarkdown(source.value):readVisual(root);
-    const length=mode.value==='markdown'?source.value.length:plainText(blocks).length;
-    if(length>5000){blocks=last;writeVisual(root,blocks);if(mode.value==='markdown')source.value=toMarkdown(blocks);$('editor-status').textContent='Máximo 5000 caracteres. No se ha aplicado el cambio.';}
-    else {$('editor-status').textContent='';last=blocks;}
-    if(mode.value==='visual')source.value=plainText(blocks);
-    onChange();
-  }
-  root.addEventListener('compositionstart',()=>{composing=true;});
-  root.addEventListener('compositionend',()=>{composing=false;sync();});
-  root.addEventListener('input',()=>{if(!composing)sync();});
-  source.addEventListener('input',sync);
-  // No pegar ni arrastrar HTML: evita imágenes remotas, estilos y contenido activo.
-  root.addEventListener('paste',event=>{
-    event.preventDefault();
-    const value=event.clipboardData.getData('text/plain');
-    const selection=window.getSelection();
-    let selectedLength=0;
-    if(selection.rangeCount) {
-      const range=selection.getRangeAt(0);
-      // Una selección ajena nunca reduce la longitud de esta nota.
-      if(root.contains(range.startContainer)&&root.contains(range.endContainer)) {
-        const fragment=document.createElement('div');
-        fragment.append(range.cloneContents());
-        selectedLength=plainText(readVisual(fragment)).length;
-      }
-    }
-    if(plainText(blocks).length-selectedLength+value.length>5000){$('editor-status').textContent='Máximo 5000 caracteres. No se ha pegado el contenido.';return;}
-    document.execCommand('insertText',false,value);sync();
+  const host=$('note-editor'),source=$('text'),status=$('editor-status');
+  let blocks=htmlToBlocks(plainHTML(source.value)),invalid=false,changing=true,disabled=false,root=null;
+  const reject=message=>{status.textContent=message;};
+  // La API oficial de plugins entrega el AST ToastMark antes de renderizarlo.
+  const capture=node=>{root=node;};
+  const getRoot=()=>{let node=root;while(node?.parent)node=node.parent;return node?.type==='document'?node:null;};
+  const parserTypes=['paragraph','text','heading','list','item','htmlInline','htmlBlock','image','link','code','codeBlock','table','blockQuote','thematicBreak','strong','emph','strike','refDef','frontMatter','customBlock','customInline'];
+  const sanitize=html=>DOMPurify.sanitize(html,{ALLOWED_TAGS:['p','div','br','h1','h2','strong','b','em','i','ul','ol','li','span'],ALLOWED_ATTR:[]});
+  const toast=new Editor({el:host,height:'360px',initialEditType:'wysiwyg',previewStyle:'tab',initialValue:'',autofocus:false,
+    language:'es-ES',usageStatistics:false,extendedAutolinks:false,hideModeSwitch:false,
+    toolbarItems:[['heading','bold','italic'],['ul','ol']],
+    customHTMLSanitizer:sanitize,
+    events:{beforeConvertWysiwygToMarkdown:value=>value.replace(/^( {0,3})(\+)(?= )/gm,'$1\\$2').replace(/^( {0,3}\d+)(\))(?= )/gm,'$1\\$2')},
+    hooks:{addImageBlobHook(){reject('No se admiten imágenes dentro de la nota. Usa el modo Imagen.');return false;}},
+    plugins:[context=>({markdownParsers:Object.fromEntries(parserTypes.map(type=>[type,capture])),wysiwygPlugins:[()=>new context.pmState.Plugin({filterTransaction(tr){
+      if(changing||!tr.docChanged)return true;
+      try{if(plainText(modelToBlocks(tr.doc.toJSON())).length>5000)throw new RangeError('Máximo 5000 caracteres. No se ha aplicado el cambio.');return true;}catch(error){queueMicrotask(()=>reject(error.message));return false;}
+    }})]})]
   });
-  root.addEventListener('drop',event=>event.preventDefault());
-  mode.addEventListener('change',()=>{
-    if(mode.value==='markdown') {
-      blocks=readVisual(root);
-      const markdown=toMarkdown(blocks);
-      if(markdown.length>5000) {mode.value='visual';$('editor-status').textContent='La representación Markdown supera 5000 caracteres. Reduce la nota o continúa en Visual.';onChange();return;}
-      source.value=markdown;
+  const restrictHeadings=()=>host.querySelectorAll('.toastui-editor-popup-body li[data-level]').forEach(el=>{el.hidden=Number(el.dataset.level)>2;});
+  new MutationObserver(restrictHeadings).observe(host,{childList:true,subtree:true});
+  const elements=toast.getEditorElements();
+  const visual=elements.wwEditor.querySelector('.ProseMirror'),markdown=elements.mdEditor.querySelector('.ProseMirror');
+  for(const [el,label] of [[visual,'Tu texto'],[markdown,'Texto Markdown']]){el.setAttribute('role','textbox');el.setAttribute('aria-label',label);el.setAttribute('aria-multiline','true');}
+  const read=()=>{
+    try {
+      const next=toast.isMarkdownMode()?markdownToBlocks(getRoot()):htmlToBlocks(sanitize(toast.getHTML()));
+      if((toast.isMarkdownMode()?toast.getMarkdown().length:plainText(next).length)>5000)throw new RangeError('Máximo 5000 caracteres. Corrige la nota para continuar.');
+      blocks=next;invalid=false;status.textContent='';
+      source.value=toast.isMarkdownMode()?toast.getMarkdown():plainText(blocks);
+    }catch(error){invalid=true;reject(error.message);source.value=toast.isMarkdownMode()?toast.getMarkdown():plainText(blocks);}
+  };
+  toast.on('change',()=>{if(changing)return;read();onChange();});
+  toast.on('changeMode',()=>{if(changing)return;read();onChange();});
+  // La interfaz y sus botones siguen siendo los nativos. Solo se veta una conversión insegura.
+  host.querySelector('.toastui-editor-mode-switch').addEventListener('click',event=>{
+    if(disabled){event.stopImmediatePropagation();return;}
+    const next=event.target.textContent==='Markdown'?'markdown':'wysiwyg';
+    if(next==='wysiwyg'&&toast.isMarkdownMode()){
+      if(invalid){event.stopImmediatePropagation();return;}
+      let safe=false;try{safe=JSON.stringify(htmlToBlocks(sanitize(toast.getHTML())))===JSON.stringify(blocks);}catch{}
+      if(!safe){event.stopImmediatePropagation();reject('Conversión WYSIWYG sin pérdida no disponible. Se conserva la fuente Markdown.');return;}
     }
-    else {blocks=parseMarkdown(source.value);writeVisual(root,blocks);source.value=plainText(blocks);}
-    last=blocks;root.hidden=mode.value!=='visual';source.hidden=mode.value!=='markdown';$('markdown-label').hidden=source.hidden;$('visual-label').hidden=root.hidden;$('format-toolbar').hidden=root.hidden;onChange();
-  });
-  for(const button of $('format-toolbar').querySelectorAll('button')) {
-    button.addEventListener('mousedown',event=>event.preventDefault());
-    button.addEventListener('click',()=>{root.focus();document.execCommand(button.dataset.command,false,button.dataset.value||null);sync();});
-  }
+    if(next==='markdown'&&toast.isWysiwygMode()) {
+      const value=toast.getMarkdown(),html=toast.getHTML(),before=JSON.stringify(blocks);
+      if(value.length>5000){event.stopImmediatePropagation();reject('La representación Markdown supera 5000 caracteres. Continúa en WYSIWYG.');return;}
+      changing=true;
+      // El parser y serializador pertenecen a TOAST; verificamos el dominio imprimible.
+      toast.setMarkdown(value,false);
+      let safe=false;try{safe=JSON.stringify(markdownToBlocks(getRoot()))===before;}catch{}
+      toast.setHTML(html,false);changing=false;
+      if(!safe){event.stopImmediatePropagation();reject('Conversión Markdown sin pérdida no disponible. Continúa en WYSIWYG o simplifica el formato.');}
+    }
+  },true);
+  host.addEventListener('paste',event=>{
+    if(!event.target.closest('.ProseMirror'))return;
+    event.preventDefault();event.stopImmediatePropagation();if(disabled)return;
+    const value=(event.clipboardData?.getData('text/plain')||'').replace(/\r\n?/g,'\n');
+    const el=toast.isMarkdownMode()?markdown:visual,selection=getSelection();
+    const contained=selection?.rangeCount&&el.contains(selection.anchorNode)&&el.contains(selection.focusNode);
+    const selected=contained?toast.getSelectedText().length:0;
+    const length=toast.isMarkdownMode()?toast.getMarkdown().length:plainText(blocks).length;
+    if(length-selected+value.length>5000){reject('Máximo 5000 caracteres. No se ha pegado el contenido.');return;}
+    toast.insertText(value);
+  },true);
+  host.addEventListener('drop',event=>{event.preventDefault();event.stopImmediatePropagation();},true);
+  function setPlain(value){changing=true;toast.changeMode('wysiwyg',true);toast.setHTML(plainHTML(value),false);changing=false;read();}
+  setPlain(source.value);
   return {
-    get blocks(){return blocks;},
-    get length(){return mode.value==='markdown'?source.value.length:plainText(blocks).length;},
-    get empty(){return !plainText(blocks).trim();},
-    setPlain(value){mode.value='visual';blocks=plainBlocks(value);last=blocks;source.value=value;writeVisual(root,blocks);root.hidden=false;source.hidden=true;$('markdown-label').hidden=true;$('visual-label').hidden=false;$('format-toolbar').hidden=false;},
-    setDisabled(disabled){root.contentEditable=String(!disabled);root.setAttribute('aria-disabled',String(disabled));for(const element of [mode,$('font'),...$('format-toolbar').querySelectorAll('button')])element.disabled=disabled;}
+    get blocks(){return blocks;},get invalid(){return invalid;},get length(){return toast.isMarkdownMode()?toast.getMarkdown().length:plainText(blocks).length;},get empty(){return !plainText(blocks).trim();},setPlain,
+    setDisabled(value){disabled=value;host.inert=value;for(const el of [visual,markdown]){el.setAttribute('contenteditable',String(!value));el.setAttribute('aria-disabled',String(value));}for(const button of host.querySelectorAll('button'))button.disabled=value;$('font').disabled=value;}
   };
 }

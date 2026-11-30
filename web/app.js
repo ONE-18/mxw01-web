@@ -1,6 +1,6 @@
 import { WIDTH, ROW_BYTES } from './protocol.js';
-import { layoutRichText, drawRichText } from './rich-layout.js?v=editor-1';
-import { createEditor } from './editor.js?v=editor-1';
+import { layoutRichText, drawRichText } from './rich-layout.js?v=toast-3';
+import { createEditor } from './editor.js';
 import { Printer } from './printer.js?v=images-1';
 import { imageSize, monochrome, loadImage } from './image.js?v=tones-1';
 
@@ -35,7 +35,7 @@ function updateControls() {
   $('connect').textContent = printer.connected ? 'Desconectar' : 'Conectar impresora';
   const imageMode = $('content').value === 'image';
   $('print').textContent = imageMode ? 'Imprimir imagen' : 'Imprimir texto';
-  $('print').disabled = uiBusy || imageLoading || !printer.connected || !raster || (!imageMode && editor.empty) || renderError;
+  $('print').disabled = uiBusy || imageLoading || !printer.connected || !raster || (!imageMode && editor.empty) || renderError || (!imageMode && editor.invalid);
   const distance = Number($('distance').value);
   const validDistance = Number.isInteger(distance) && distance >= 1 && distance <= 30;
   for (const id of ['feed','retract']) $(id).disabled = uiBusy || !printer.connected || !validDistance;
@@ -82,6 +82,7 @@ function render() {
     updateControls();
     return;
   }
+  if(editor.invalid){raster=null;renderError=true;canvas.height=90;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,WIDTH,90);$('dimensions').textContent='Corrige el formato Markdown antes de imprimir.';$('count').textContent=`${editor.length} / 5000`;updateControls();return;}
   const size = Number($('size').value);
   let ctx = canvas.getContext('2d', {willReadFrequently:true});
   let layout;
@@ -130,7 +131,7 @@ $('connect').addEventListener('click', async () => {
 });
 
 async function send() {
-  if (uiBusy || imageLoading || !printer.connected || !raster || renderError || ($('content').value === 'text' && editor.empty)) return;
+  if (uiBusy || imageLoading || !printer.connected || !raster || renderError || ($('content').value === 'text' && (editor.empty || editor.invalid))) return;
   uiBusy = true; updateControls();
   $('progress').hidden = false; $('progress').value = 0;
   message('Comprobando la impresora…');

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import {mode} from './native-editor.js';
 
 test('editor renders monochrome text and adapts to mobile and desktop', async ({ page }) => {
   const errors = [];
@@ -32,7 +33,9 @@ test('editor renders monochrome text and adapts to mobile and desktop', async ({
 });
 
 test('plain LAN HTTP explains secure context without disabling editor', async ({ page }) => {
-  await page.goto(process.env.LAN_URL || 'http://192.168.1.128:18081');
+  // An insecure origin routed to the isolated server tests the same policy without LAN binding.
+  await page.route('http://mxw01-insecure.test/**',async route=>{const url=new URL(route.request().url());const response=await page.request.fetch(`${process.env.TEST_BASE_URL||'http://127.0.0.1:18085'}${url.pathname}${url.search}`);await route.fulfill({response});});
+  await page.goto('http://mxw01-insecure.test/');
   await expect(page.locator('#compatibility')).toContainText('HTTPS');
   await expect(page.getByRole('button', {name: 'Conectar impresora'})).toBeDisabled();
   await page.getByLabel('Tu texto').fill('Sigo pudiendo preparar texto.');
@@ -87,7 +90,7 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
   await expect(page.getByRole('button', {name:'Avanzar papel',exact:true})).toBeDisabled();
   await expect(page.getByRole('button', {name:'Retroceder papel',exact:true})).toBeDisabled();
   await page.getByLabel('Distancia de papel (mm)').fill('5');
-  await page.getByLabel('Modo de edición').selectOption('markdown');
+  await mode(page,'Markdown');
   await page.getByLabel('Texto Markdown').fill('# Título\n**Negrita** y *cursiva*\n- Café');
   const expectedRaster=await page.locator('#preview').evaluate(c=>{
     const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
@@ -96,7 +99,7 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
     return Array.from(bytes);
   });
   await page.getByRole('button', {name:'Imprimir texto', exact:true}).click();
-  await expect(page.getByLabel('Modo de edición')).toBeDisabled();
+  await expect(page.locator('#note-editor')).toHaveAttribute('inert','');
   await expect(page.getByLabel('Tipografía de la nota')).toBeDisabled();
   await expect(page.getByRole('button', {name:'Imprimir texto', exact:true})).toBeDisabled();
   await expect(page.locator('#message')).toContainText('confirmado por la impresora');
@@ -106,6 +109,9 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
     const ctx=c.getContext('2d'); ctx.fillStyle='white'; ctx.fillRect(0,0,384,90); ctx.fillStyle='black'; ctx.fillRect(0,0,100,90);
     return Array.from(Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]),x=>x.charCodeAt(0)));
   });
+  // Un borrador Markdown inválido no debe bloquear una imagen independiente.
+  await page.getByLabel('Texto Markdown').fill('- uno\n  - dos');
+  await expect(page.locator('#editor-status')).toContainText('anidadas');
   await page.getByLabel('Contenido a imprimir').selectOption('image');
   await page.getByLabel('Imagen PNG o JPEG').setInputFiles({name:'print.png',mimeType:'image/png',buffer:Buffer.from(imageBytes)});
   await expect(page.getByRole('button',{name:'Imprimir imagen',exact:true})).toBeEnabled();

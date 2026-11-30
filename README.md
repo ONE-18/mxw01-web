@@ -4,32 +4,42 @@ Aplicación personal para imprimir texto e imágenes con una MXW01 desde Chrome 
 
 ## Editor visual y Markdown
 
-El modo **Visual** es el predeterminado. Selecciona texto y pulsa **Negrita** o **Cursiva** (combinables). **Título 1**, **Título 2** y **Párrafo** afectan al bloque; **Viñetas** y **Lista numerada** crean listas planas. La zona de edición facilita escribir; la vista previa de papel es la referencia exacta del resultado impreso, no la geometría del editor. No hay formato por tamaño/fuente individual, listas anidadas, tablas, enlaces activos ni imágenes dentro de notas.
+El componente completo **TOAST UI Editor 3.2.3** aporta su propia interfaz, barra de herramientas, menú de encabezados y pestañas **Markdown / WYSIWYG**, sin recrearlos en la app. WYSIWYG es el modo inicial. Se muestran negrita, cursiva, H1/H2, párrafo y listas planas. El menú nativo oculta H3–H6; el filtro transaccional también rechaza formatos no imprimibles introducidos por teclado. Deshacer/Rehacer usa los atajos de la biblioteca (Ctrl/Cmd+Z y Ctrl/Cmd+Shift+Z), no botones propios. No se promete historial compartido al cambiar de modo.
 
-**Modo de edición → Markdown** permite editar/importar Markdown pegándolo como texto. Se admite `# Título`, `## Subtítulo`, `**negrita**`, `*cursiva*`, `***ambas***`, `- elemento` (también `* elemento`) y `1. elemento`. El formato inline se limita a delimitadores cerrados dentro de la misma línea; no pretende implementar CommonMark completo ni todas sus combinaciones anidadas. Los elementos no admitidos quedan como texto literal. Al volver a Visual se interpreta únicamente ese vocabulario. La conversión normaliza los marcadores de listas y escapa símbolos literales; no conserva byte por byte la sintaxis original. Los párrafos y líneas vacías se conservan.
+Markdown se interpreta y serializa con **ToastMark, incluido en TOAST UI**. La aplicación adapta el AST oficial a bloques/runs imprimibles; no contiene un parser Markdown. Dos pequeños escapes de salida corrigen prefijos de texto literal `+ ` y `2) ` que la biblioteca no escapa. Antes de cambiar de pestaña se compara el contenido/estilo imprimible; si la conversión es destructiva, se veta con aviso conservando el documento/fuente. La sintaxis no conserva los bytes originales. Saltos suaves y líneas vacías se comprueban contra el raster, no contra una geometría idéntica del editor.
 
-Pegar desde otra app inserta **solo texto plano**: no importa HTML ni descarga imágenes. HTML, scripts, URLs e imágenes Markdown no se ejecutan ni se cargan. El contenido recibido desde Compartir se abre siempre en Visual como texto literal, sin interpretar Markdown; quien quiera interpretarlo debe elegir Markdown y editarlo explícitamente. No hay conexión ni impresión automática.
+HTML (incluido `<strong>`), enlaces, imágenes, código, tablas, citas, tareas, H3–H6 y listas anidadas no son formatos imprimibles. En Markdown generan un aviso claro, mantienen íntegra la fuente y deshabilitan solo la impresión de texto. No se ejecutan ni se cargan URLs remotas. La previsualización HTML de la biblioteca se sanea con una lista mínima de etiquetas y sin atributos. Pegar y soltar no permiten importar HTML o imágenes remotas; pegar inserta exclusivamente `text/plain`. El texto recibido desde Compartir se importa mediante HTML escapado como texto literal, sin interpretar Markdown. Una imagen seleccionada sigue siendo independiente de errores del borrador de texto. No hay conexión ni impresión automática.
 
-**Tipografía de la nota** elige una única familia global: Sans (sin remates), Serif (con remates) o Mono (ancho fijo). Son familias genéricas locales del navegador, disponibles sin red; el aspecto concreto, los glifos y la síntesis de negrita/cursiva dependen del dispositivo. No se incluyen fuentes descargadas, manuscritas ni servicios externos. El tamaño y la alineación son también globales; los títulos escalan el tamaño base. Emojis, escritura compleja y glifos ausentes requieren comprobar la vista previa en el dispositivo final.
+**Tipografía de la nota**, tamaño y alineación son metadatos globales externos al editor: Sans/Serif/Mono genéricos locales, tres tamaños y alineaciones. No se exportan en Markdown. La vista previa monocroma de papel es la referencia exacta: ese mismo canvas se empaqueta para BLE. Se mantienen 384 px de ancho, 4096 filas y 5000 caracteres (texto imprimible en WYSIWYG, fuente en Markdown). No se trunca ni imprime una nota demasiado alta; se rechaza abrir Markdown si el escape supera 5000. Las fuentes y emojis dependen del dispositivo.
 
-La composición mide el texto con cada estilo real del canvas, ajusta palabras y divide palabras largas por grafemas cuando el navegador ofrece `Intl.Segmenter`. Reserva margen para los trazos de cursiva y para ascendentes/descendentes. Convierte ese mismo canvas a blanco/negro y empaqueta sus píxeles para BLE: lo previsualizado es lo enviado. El límite sigue siendo **384 px de ancho, 4096 filas y 5000 caracteres** (texto visible en Visual, fuente en Markdown). Un cambio Visual → Markdown que necesite más de 5000 caracteres escapados se rechaza sin perder la nota. Al exceder la altura no se imprime ni se recorta silenciosamente. Nada se guarda al cerrar/recargar.
+`web/editor.js` instancia el componente completo y las políticas de entrada/conversión. `web/rich-text.js` adapta AST/HTML inerte a impresión, `web/print-model.js` valida transacciones del modelo oficial ProseMirror, y `web/rich-layout.js` conserva la composición/raster. El HTML generado por `getHTML()` se sanea antes del adaptador, nunca se utiliza HTML externo sin escapar. Los eventos IME son responsabilidad de la biblioteca/ProseMirror; selección táctil, teclado móvil y ergonomía requieren Android real.
 
-Implementación sin dependencias de ejecución: modelo y conversión en `web/rich-text.js`, lectura/escritura segura del DOM y controles en `web/editor.js`, medición/dibujo en `web/rich-layout.js`. Los botones usan la API de edición `execCommand` de Chromium (obsoleta en el estándar, aún disponible en Chrome para conservar selección/deshacer); hay que comprobar teclado/selección/IME y ergonomía en Android real. El modelo impreso normaliza listas a un solo nivel.
+### Dependencias y seguridad
 
-### Verificación aislada del editor
+**Advertencia de mantenimiento:** el README oficial de [TOAST UI Editor](https://github.com/nhn/tui.editor/tree/master/apps/editor) indica que el proyecto está archivado y no mantenido. npm marca `@toast-ui/editor@3.2.3` como deprecated. Se implementa el componente acordado, pero esto exige una decisión explícita antes de producción; cero avisos de auditoría no equivale a mantenimiento futuro.
 
-Rama de trabajo `features/rich-text-editor`; sin commit, push ni despliegue de producción. TDD con fallos observados antes de implementar el parser, el layout, la UI visual, la conservación de literales/énfasis combinado, palabras largas y la expansión de Markdown. Las pruebas adicionales de seguridad/límites cubren también regresiones ya soportadas; no se presentan como fallos nuevos.
+Editor y DOMPurify usan MIT. Dependencias fijadas: editor 3.2.3, DOMPurify 3.5.0, esbuild 0.28.2 y Playwright 1.58.2. Se fuerza DOMPurify 3.5.0 también para la dependencia transitiva del editor mediante `overrides`: su rango original 2.x produce avisos de seguridad. No se modifica la biblioteca instalada. `npm audit` con este lockfile informa **0 vulnerabilidades**; la integración real se prueba con la versión saneadora sustituida. Telemetría desactivada explícitamente con `usageStatistics:false`.
+
+Bundle JS y CSS local con esbuild, sin CDN ni fuentes descargadas. Node >=22 (`node:22.22.0-alpine`), nginx no privilegiado en build multietapa. La CSP conserva scripts y hojas de estilo solo del mismo origen; la única excepción es **`style-src-attr 'unsafe-inline'`**, requerida por alturas, posiciones y menús que la biblioteca asigna a atributos style. No se permite `unsafe-inline` para scripts ni para etiquetas style, ni conexiones o imágenes externas. Las pruebas comprueban ausencia de peticiones externas y de violaciones CSP también sin red.
+
+### Verificación aislada de TOAST UI
+
+Rama `features/toast-ui-editor`, creada sin descartar los cambios no confirmados que estaban en `features/tiptap-editor`. La instantánea anterior sigue en `features/rich-text-editor`, commit `d4b1310eec8b3ecb42dc470c21f0c3299b30acf9`. Sin commit ni push. Por petición del usuario se restauran las pestañas nativas Markdown/WYSIWYG y sus guardas de conversión, con publicación autorizada en producción.
 
 ```sh
+npm ci --ignore-scripts
+npm run build
 npm test
-docker build -t mxw01-web:editor-test .
-docker run -d --name mxw01-editor-test --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m --cap-drop ALL --security-opt no-new-privileges:true -p127.0.0.1:18083:8080 mxw01-web:editor-test
-docker run --rm --ipc=host --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e TEST_BASE_URL=http://127.0.0.1:18083 -v "$PWD:/work" -w /work mcr.microsoft.com/playwright:v1.58.2-noble npm run test:browser
+docker build -t mxw01-web:toast-test .
+docker run -d --name mxw01-toast-test --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m --cap-drop ALL --security-opt no-new-privileges:true -p127.0.0.1:18085:8080 mxw01-web:toast-test
+docker run --rm --ipc=host --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e TEST_BASE_URL=http://127.0.0.1:18085 -v "$PWD:/work" -w /work mcr.microsoft.com/playwright:v1.58.2-noble npm run test:browser
 ```
 
-Si existe un contenedor de pruebas anterior con ese nombre, retirar **solo `mxw01-editor-test`** antes de recrearlo. No usar los puertos de producción 18081 ni de la prueba PWA 18082. La prueba LAN de compatibilidad sigue consultando por defecto el servicio HTTP existente en 18081, sin modificarlo.
+Retirar/recrear únicamente `mxw01-toast-test` al reconstruir las pruebas aisladas. Después de verificarlas, desplegar producción 18081 con `docker compose up -d --build`; no modificar las comparaciones 18083/18084. La prueba de HTTP inseguro usa un origen de prueba enrutado al servicio aislado, sin abrir el puerto a la LAN. La PWA usa `mxw01-shell-toast-3` y `sw.js?v=toast-3`; app.js, app.css, style.css, pwa.js y rich-layout.js tienen URLs `?v=toast-3` para evitar caché antigua del proxy. No se usa `skipWaiting` ni se persiste contenido.
 
-Verificación de esta rama: **25/25 pruebas Node y 23/23 Chromium aprobadas** (imagen Playwright 1.58.2, destino aislado 18083). Pruebas Node de Markdown/layout y regresiones BLE/imágenes; Chromium para botones, ida/vuelta Markdown, familias globales, márgenes sin recorte con títulos/cursivas, 360/1280 px, límites, pegado seguro, Compartir multipart real, uso offline y ausencia de persistencia. La prueba GATT simulada compara todos los bytes enviados con los píxeles de una nota formateada. No sustituye una impresión física ni valida el menú nativo de Android. El worker sube a caché `mxw01-shell-v3`, incluye los tres módulos nuevos y mantiene las actualizaciones sin `skipWaiting`.
+Verificación de la restauración: prueba de pestañas primero en rojo (el switch no existía), después verde. **32/32 tests Node y 35/35 Chromium** en Docker aislado, sin omitidos. Producción HTTPS: **28/28 Chromium**, con cambios de pestaña, guardas de conversión, Compartir y PWA/offline. `npm run build`, build Docker y `git diff --check` correctos.
+
+Cobertura: interfaz nativa completa, acciones de barra y atajos de historial, prefijos literales, estrellas de borde con énfasis, saltos dobles, límites y reemplazo de selección, márgenes y raster BLE igual al preview, imágenes y borradores inválidos independientes, Compartir multipart, ausencia de almacenamiento, PWA offline y seguridad de recursos. Tests Node adaptan el AST entregado por la biblioteca; las conversiones reales se verifican en Chromium. Pendientes IME/selección móvil e impresión física; GATT simulado no los acredita.
 
 ## Instalación como app (PWA)
 
@@ -94,7 +104,7 @@ El workflow `.github/workflows/docker-image.yml` se ejecuta con cada push a `mas
 
 Imágenes: `ghcr.io/<propietario>/<repositorio>:master` y `ghcr.io/<propietario>/<repositorio>:sha-<SHA-completo>`, con el nombre del repositorio en minúsculas. No realiza despliegues ni modifica el contenedor de lxc-dev. La visibilidad del paquete depende de los permisos de GitHub; no se cambia automáticamente a público.
 
-El repositorio local todavía no tiene remoto configurado. Para que se ejecute hay que subirlo a un repositorio GitHub con Actions y publicación de paquetes permitidas. El workflow está validado con actionlint y el Dockerfile se ha construido localmente; la publicación real queda pendiente del primer push autorizado.
+La publicación se activa únicamente con un push autorizado a `master`; las ramas de editor no despliegan ni publican automáticamente.
 
 ## Pruebas
 
@@ -102,7 +112,7 @@ El repositorio local todavía no tiene remoto configurado. Para que se ejecute h
     npm test
     docker run --rm --ipc=host --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work mcr.microsoft.com/playwright:v1.58.2-noble npm run test:browser
 
-El directorio temporal indicado pertenece al contenedor efímero. Las dependencias npm son solo para pruebas y están fijadas en package-lock.json.
+El directorio temporal indicado pertenece al contenedor efímero. Las dependencias npm de ejecución, build y pruebas están fijadas en package-lock.json. Ejecutar `npm run build` antes de servir `dist/`; no servir directamente `web/`.
 
 Verificación: 8 pruebas Node y 3 Chromium pasaron. Incluyen frames BLE con uno y dos bytes de terminación, transmisión en bloques de 20 bytes, bloqueo de duplicados, desconexión y ausencia de confirmación, raster monocromo y layout a 360 y 1280 px. El usuario confirmó que funciona con su impresora desde Android tras corregir la recepción BLE; acepta la v1. Esa confirmación manual no sustituye una matriz exhaustiva de firmwares o errores físicos.
 
@@ -118,4 +128,4 @@ Se prueban servicios AE30 y AF30; el selector permite elegir el dispositivo y de
 
 Máximo 5000 caracteres y 4096 filas, sin reintentos automáticos. Ante error o falta de confirmación se desconecta: comprobar papel antes de repetir para evitar duplicados parciales. Mantener abierta la página durante el trabajo. La familia tipográfica elegida depende del dispositivo, pero vista previa y envío usan el mismo raster. Emojis y glifos no disponibles pueden no reproducirse. La interfaz es adaptable a PC; Bluetooth Windows/Linux queda fuera de la validación v1.
 
-Las imágenes se desarrollan en `features/image-printing`; no se fusiona ni despliega automáticamente esta rama. Para pruebas aisladas puede usarse `TEST_BASE_URL` en Playwright; `LAN_URL` permite cambiar el destino HTTP no seguro de su prueba de compatibilidad.
+Las imágenes se desarrollan en `features/image-printing`; no se fusiona ni despliega automáticamente esta rama. Para pruebas aisladas puede usarse `TEST_BASE_URL` en Playwright; la prueba de contexto inseguro se enruta al mismo servicio aislado sin depender de producción.

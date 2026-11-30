@@ -1,30 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-
-test('Markdown parses bounded formatting and keeps HTML, links and unknown markup literal', async () => {
-  const {parseMarkdown, toMarkdown, plainText} = await import('../web/rich-text.js');
-  const source = '# Título\n**fuerte** y *suave*\n- uno\n1. dos\n<script>alert(1)</script> ![x](https://example.org/x)\n### literal';
-  const blocks = parseMarkdown(source);
-  assert.equal(blocks[0].kind, 'h1');
-  assert.deepEqual(blocks[1].runs, [{text:'fuerte',bold:true,italic:false},{text:' y ',bold:false,italic:false},{text:'suave',bold:false,italic:true}]);
-  assert.equal(blocks[2].kind, 'ul');
-  assert.equal(blocks[3].kind, 'ol');
-  assert.ok(plainText(blocks).includes('<script>alert(1)</script> ![x](https://example.org/x)'));
-  assert.equal(blocks[5].kind, 'p');
-  assert.equal(toMarkdown(blocks), source);
+import {plainHTML,plainText,markdownToBlocks} from '../web/rich-text.js';
+const node=(type,children=[],extra={})=>{const n={type,...extra};children.forEach((child,i)=>{child.parent=n;child.next=children[i+1]||null;});n.firstChild=children[0]||null;return n;};
+test('shared plain content is escaped before library HTML import',()=>{
+ assert.equal(plainHTML('**literal**\n<img src="https://invalid.example/x">'),' <p>**literal**</p><p>&lt;img src=&quot;https://invalid.example/x&quot;&gt;</p>'.trim());
 });
-
-test('visual Markdown round trip preserves literal syntax and combined emphasis', async () => {
-  const {parseMarkdown,toMarkdown} = await import('../web/rich-text.js');
-  const blocks=[{kind:'p',runs:[{text:'# literal **not bold**',bold:false,italic:false}]},{kind:'p',runs:[{text:'ambas',bold:true,italic:true}]}];
-  assert.deepEqual(parseMarkdown(toMarkdown(blocks)),blocks);
+test('HTML blocks are rejected by AST adapter before DOM conversion',()=>{assert.throws(()=>markdownToBlocks(node('document',[node('htmlBlock',[],{literal:'<div>\nline\n</div>'})])),/no admitido/);});
+test('literal block prefixes in library text tokens remain literal',()=>{for(const text of ['1. literal','2) literal','- literal','+ literal','> literal','# literal'])assert.equal(plainText(markdownToBlocks(node('document',[node('paragraph',[node('text',[],{literal:text})])]))),text);});
+test('unsupported Markdown AST nodes always produce clear errors',()=>{for(const type of ['htmlInline','image','link','code','codeBlock','blockQuote','thematicBreak','table'])assert.throws(()=>markdownToBlocks(node('document',[node(type)])),/no admitido/);});
+test('consecutive official softbreak AST nodes preserve empty printed lines',()=>{const blocks=markdownToBlocks(node('document',[node('paragraph',[node('text',[],{literal:'One'}),node('softbreak'),node('softbreak'),node('text',[],{literal:'Three'})])]));assert.equal(plainText(blocks),'One\n\nThree');});
+test('official AST headings, emphasis and flat lists map to printable blocks',()=>{const blocks=markdownToBlocks(node('document',[node('heading',[node('text',[],{literal:'Título'})],{level:1}),node('paragraph',[node('strong',[node('text',[],{literal:'fuerte'})])]),node('list',[node('item',[node('paragraph',[node('text',[],{literal:'uno'})])])],{listData:{type:'bullet'}})]));assert.equal(blocks[0].kind,'h1');assert.equal(blocks[1].runs[0].bold,true);assert.equal(blocks[2].kind,'ul');});
+test('combined emphasis tokens preserve both printable marks',()=>{const blocks=markdownToBlocks(node('document',[node('paragraph',[node('strong',[node('emph',[node('text',[],{literal:'ambas'})])])])]));assert.deepEqual(blocks[0].runs,[{text:'ambas',bold:true,italic:true}]);});
+test('literal stars in official text tokens survive all marks without application parsing',()=>{for(const text of ['a*','*a','*','**','***','*a*','a**','a\\*','a*\\'])for(const type of ['strong','emph'])assert.equal(plainText(markdownToBlocks(node('document',[node('paragraph',[node(type,[node('text',[],{literal:text})])])]))),text);});
+test('official transaction model counts newlines and rejects unsupported marks',async()=>{
+ const {modelToBlocks}=await import('../web/print-model.js');
+ const doc={type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'One\n\nThree',marks:[{type:'strong'}]}]}]};
+ assert.equal(plainText(modelToBlocks(doc)),'One\n\nThree');assert.equal(modelToBlocks(doc)[0].runs[0].bold,true);
+ assert.throws(()=>modelToBlocks({type:'doc',content:[{type:'heading',attrs:{level:3}}]}),/no admitido/);
+ assert.throws(()=>modelToBlocks({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'bad',marks:[{type:'link'}]}]}]}),/no admitido/);
 });
-
-
-test('serialized emphasis preserves escaped literal stars at either boundary',async()=>{
-  const {parseMarkdown,toMarkdown}=await import('../web/rich-text.js');
-  for(const text of ['a*','*a','*','**','***','*a*','a**','a\\*','a*\\'])for(const [bold,italic] of [[true,false],[false,true],[true,true]]) {
-    const blocks=[{kind:'p',runs:[{text,bold,italic}]}];
-    assert.deepEqual(parseMarkdown(toMarkdown(blocks)),blocks,JSON.stringify({text,bold,italic}));
-  }
-});
+// Browser coverage exercises the real bundled parser and mode conversions.

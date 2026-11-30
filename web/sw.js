@@ -1,9 +1,9 @@
 // Incrementar la versión al cambiar cualquier recurso de la aplicación.
-const CACHE = 'mxw01-shell-v3';
+const CACHE = 'mxw01-shell-toast-3';
 const ASSETS = [
-  './', './index.html', './style.css?v=editor-1', './app.js?v=editor-1',
-  './protocol.js', './layout.js', './editor.js?v=editor-1', './rich-text.js?v=editor-1', './rich-layout.js?v=editor-1', './printer.js?v=images-1', './image.js?v=tones-1',
-  './pwa.js?v=editor-1', './manifest.webmanifest', './icons/icon-192.png',
+  './', './index.html', './app.css?v=toast-3', './style.css?v=toast-3', './app.js?v=toast-3',
+  './protocol.js', './layout.js', './rich-layout.js?v=toast-3', './printer.js?v=images-1', './image.js?v=tones-1',
+  './pwa.js?v=toast-3', './manifest.webmanifest', './icons/icon-192.png',
   './icons/icon-512.png', './icons/maskable-512.png',
 ];
 const assetURLs = new Set(ASSETS.map(path => new URL(path, self.registration.scope).href));

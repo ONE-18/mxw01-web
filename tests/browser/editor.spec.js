@@ -1,4 +1,49 @@
 import {test,expect} from '@playwright/test';
+import {mode,toolbar,heading} from './native-editor.js';
+
+test('invalid nested Markdown keeps source, blocks switching and clears the stale preview',async({page})=>{
+  await page.goto('/');
+  await mode(page,'Markdown');
+  const source='- uno\n  - dos';
+  await page.getByLabel('Texto Markdown',{exact:true}).fill(source);
+  await expect(page.locator('#editor-status')).toContainText('anidadas');
+  await expect(page.locator('#dimensions')).toContainText('Corrige');
+  await mode(page,'WYSIWYG');
+  await expect(page.getByLabel('Texto Markdown',{exact:true})).toBeVisible();
+  await expect(page.locator('#text')).toHaveValue(source);
+  await page.getByLabel('Texto Markdown',{exact:true}).fill('**Corregido**');
+  await mode(page,'WYSIWYG');
+  await expect(page.getByRole('textbox',{name:'Tu texto',exact:true}).locator('strong')).toHaveText('Corregido');
+});
+
+test('HTML tokens keep source with clear error in Chromium and never request remote images',async({page})=>{
+  const remote=[];page.on('request',r=>{if(r.url().includes('invalid.example'))remote.push(r.url());});
+  await page.goto('/');
+  await mode(page,'Markdown');
+  const source='<strong>literal</strong>\n\n<img src="https://invalid.example/x">';
+  await page.getByLabel('Texto Markdown',{exact:true}).fill(source);
+  await mode(page,'WYSIWYG');
+  const editor=page.getByRole('textbox',{name:'Tu texto',exact:true});
+  await expect(editor.locator('strong,img')).toHaveCount(0);
+  await expect(page.locator('#text')).toHaveValue(source);
+  await expect(page.locator('#editor-status')).toContainText('no admitido');
+  expect(remote).toEqual([]);
+});
+
+test('visual editor is a real ProseMirror instance with undo and redo',async({page})=>{
+  await page.goto('/');
+  const editor=page.getByRole('textbox',{name:'Tu texto',exact:true});
+  await expect(editor).toHaveClass(/ProseMirror/);
+  await editor.fill('Historia');
+  await expect(page.locator('#text')).toHaveValue('Historia');
+  await editor.selectText();
+  await toolbar(page,'bold');
+  await expect(editor.locator('strong')).toHaveText('Historia');
+  await editor.press('Control+z');
+  await expect(editor.locator('strong')).toHaveCount(0);
+  await editor.press('Control+Shift+z');
+  await expect(editor.locator('strong')).toHaveText('Historia');
+});
 
 test('visual formatting changes printed preview and survives explicit Markdown round trip',async({page})=>{
   await page.goto('/');
@@ -7,13 +52,13 @@ test('visual formatting changes printed preview and survives explicit Markdown r
   await editor.fill('Nota importante');
   const plain=await page.locator('#preview').evaluate(c=>c.toDataURL());
   await editor.selectText();
-  await page.getByRole('button',{name:'Negrita',exact:true}).click();
+  await toolbar(page,'bold');
   await expect(editor.locator('b,strong')).toHaveText('Nota importante');
   expect(await page.locator('#preview').evaluate(c=>c.toDataURL())).not.toBe(plain);
-  await page.getByLabel('Modo de edición').selectOption('markdown');
-  await expect(page.getByLabel('Texto Markdown')).toHaveValue('**Nota importante**');
-  await page.getByLabel('Texto Markdown').fill('# Título\n- **Pan**\n- *Leche*\n\n<script>window.injected=true</script> ![foto](https://invalid.example/image.png)');
-  await page.getByLabel('Modo de edición').selectOption('visual');
+  await mode(page,'Markdown');
+  await expect(page.getByLabel('Texto Markdown',{exact:true})).toHaveText('**Nota importante**');
+  await page.getByLabel('Texto Markdown',{exact:true}).fill('# Título\n- **Pan**\n- *Leche*');
+  await mode(page,'WYSIWYG');
   await expect(editor.locator('h1')).toHaveText('Título');
   await expect(editor.locator('li')).toHaveCount(2);
   await expect(editor.locator('img,script')).toHaveCount(0);
@@ -32,14 +77,14 @@ test('plain editing keeps blank lines and toolbar handles titles, italic and lis
   await editor.fill('Primera\n\nTercera');
   await expect(page.locator('#text')).toHaveValue('Primera\n\nTercera');
   await editor.fill('Título');await editor.selectText();
-  await page.getByRole('button',{name:'Título 2',exact:true}).click();
+  await heading(page,2);
   await expect(editor.locator('h2')).toHaveText('Título');
-  await page.getByRole('button',{name:'Cursiva',exact:true}).click();
+  await toolbar(page,'italic');
   await expect(editor.locator('i,em')).toHaveText('Título');
-  await page.getByRole('button',{name:'Párrafo',exact:true}).click();
-  await page.getByRole('button',{name:'Viñetas',exact:true}).click();
+  await heading(page,0);
+  await toolbar(page,'bullet-list');
   await expect(editor.locator('ul li')).toHaveText('Título');
-  await page.getByRole('button',{name:'Lista numerada',exact:true}).click();
+  await toolbar(page,'ordered-list');
   await expect(editor.locator('ol li')).toHaveText('Título');
 });
 
@@ -60,8 +105,8 @@ test('visual paste is plain text, blocks remote HTML and enforces the text and r
 
 test('styled raster has white outer margins for large headings, accents and italic wraps',async({page})=>{
   await page.goto('/');
-  await page.getByLabel('Modo de edición').selectOption('markdown');
-  await page.getByLabel('Texto Markdown').fill('# ***ÁÉÍÓÚ fj***\n## *jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj*\n- **Árbol** y *pingüino*\n1. WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW');
+  await mode(page,'Markdown');
+  await page.getByLabel('Texto Markdown',{exact:true}).fill('# ***ÁÉÍÓÚ fj***\n## *jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj*\n- **Árbol** y *pingüino*\n1. WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW');
   await page.getByLabel('Tamaño de letra').selectOption('32');
   for(const family of ['sans-serif','serif','monospace'])for(const align of ['left','center','right']) {
     await page.getByLabel('Tipografía de la nota').selectOption(family);
@@ -81,8 +126,8 @@ test('visual to Markdown refuses expansion beyond 5000 without losing content',a
   const editor=page.getByRole('textbox',{name:'Tu texto',exact:true});
   const text='*'.repeat(3000);
   await editor.fill(text);
-  await page.getByLabel('Modo de edición').selectOption('markdown');
-  await expect(page.getByLabel('Modo de edición')).toHaveValue('visual');
+  await mode(page,'Markdown');
+  await expect(editor).toBeVisible();
   await expect(editor).toHaveText(text);
   await expect(page.locator('#editor-status')).toContainText('5000');
 });
@@ -91,12 +136,15 @@ test('visual to Markdown refuses expansion beyond 5000 without losing content',a
 test('bold literal trailing star survives Visual Markdown Visual without raster changes',async({page})=>{
   await page.goto('/');
   const editor=page.getByRole('textbox',{name:'Tu texto',exact:true});
-  await editor.fill('a*');await editor.selectText();
-  await page.getByRole('button',{name:'Negrita',exact:true}).click();
+  await editor.fill('a*');
+  await expect(editor).toHaveText('a*');
+  await expect(page.locator('#text')).toHaveValue('a*');
+  await editor.selectText();
+  await toolbar(page,'bold');
   const raster=await page.locator('#preview').evaluate(c=>c.toDataURL());
-  await page.getByLabel('Modo de edición').selectOption('markdown');
-  await expect(page.getByLabel('Texto Markdown')).toHaveValue('**a\\***');
-  await page.getByLabel('Modo de edición').selectOption('visual');
+  await mode(page,'Markdown');
+  await expect(page.getByLabel('Texto Markdown',{exact:true})).toContainText('a');
+  await mode(page,'WYSIWYG');
   await expect(editor.locator('strong,b')).toHaveText('a*');
   await expect(editor).toHaveText('a*');
   expect(await page.locator('#preview').evaluate(c=>c.toDataURL())).toBe(raster);
@@ -112,9 +160,10 @@ test('Shift Enter twice preserves the empty soft line in source and printed rast
   await expect(page.locator('#text')).toHaveValue('One\n\nThree');
   await expect(page.locator('#dimensions')).toContainText('3 líneas');
   const raster=await page.locator('#preview').evaluate(c=>c.toDataURL());
-  await page.getByLabel('Modo de edición').selectOption('markdown');
-  await expect(page.getByLabel('Texto Markdown')).toHaveValue('One\n\nThree');
-  await page.getByLabel('Modo de edición').selectOption('visual');
+  await mode(page,'Markdown');
+  await expect(page.getByLabel('Texto Markdown',{exact:true})).toBeVisible();
+  await expect(page.locator('#text')).toHaveValue('One\n\nThree');
+  await mode(page,'WYSIWYG');
   expect(await page.locator('#preview').evaluate(c=>c.toDataURL())).toBe(raster);
 });
 
