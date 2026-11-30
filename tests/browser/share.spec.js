@@ -33,6 +33,9 @@ test('shared PNG selects image mode and renders locally', async ({ page }) => {
   await share(page,{name:'shared.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1cAAAAASUVORK5CYII=','base64')},true);
   await expect(page.locator('#content')).toHaveValue('image');
   await expect(page.locator('#image-editor')).toBeVisible();
+  await expect(page.getByRole('checkbox',{name:'Invertir colores',exact:true})).not.toBeChecked();
+  await expect(page.getByLabel('Rotación de imagen')).toHaveValue('0');
+  await expect(page.getByLabel('Reflejo de imagen')).toHaveValue('none');
   await expect(page.locator('#image-status')).toContainText('shared.png');
   await expect(page.locator('#dimensions')).toContainText('Imagen · 384');
   await expect(page.locator('#print')).toBeDisabled();

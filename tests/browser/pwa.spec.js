@@ -18,6 +18,10 @@ test('registers a worker, opens offline and never saves user content', async ({ 
   });
   expect(cached).toContain('/app.js');
   expect(cached).toContain('/image.js');
+  expect(await page.evaluate(async()=>{
+    const cache=await caches.open('mxw01-shell-inversion-1');
+    return (await cache.keys()).map(r=>new URL(r.url).pathname+new URL(r.url).search);
+  })).toEqual(expect.arrayContaining(['/app.js?v=inversion-1','/app.css?v=inversion-1','/style.css?v=inversion-1','/pwa.js?v=inversion-1','/image.js?v=inversion-1']));
   expect(cached).not.toContain('/unrelated');
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
   await context.setOffline(true);
@@ -26,6 +30,11 @@ test('registers a worker, opens offline and never saves user content', async ({ 
   await expect(page.getByLabel('Tu texto')).not.toHaveText('NOTA PRIVADA QUE NO DEBE GUARDARSE');
   await page.getByLabel('Tu texto').fill('Preparada sin red');
   await expect(page.locator('#dimensions')).toContainText('previsualización del envío');
+  await page.getByLabel('Contenido a imprimir').selectOption('image');
+  const invert=page.getByRole('checkbox',{name:'Invertir colores',exact:true});
+  await expect(invert).not.toBeChecked();
+  await invert.check();
+  await expect(invert).toBeChecked();
   expect(errors).toEqual([]);
 });
 

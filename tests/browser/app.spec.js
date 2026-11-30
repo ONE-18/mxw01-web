@@ -105,8 +105,8 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
   await expect(page.locator('#message')).toContainText('confirmado por la impresora');
   expect(await page.evaluate(()=>window.printBytes)).toEqual(expectedRaster);
   const imageBytes = await page.evaluate(() => {
-    const c=document.createElement('canvas'); c.width=384; c.height=90;
-    const ctx=c.getContext('2d'); ctx.fillStyle='white'; ctx.fillRect(0,0,384,90); ctx.fillStyle='black'; ctx.fillRect(0,0,100,90);
+    const c=document.createElement('canvas'); c.width=384; c.height=24;
+    const ctx=c.getContext('2d'); ctx.fillStyle='white'; ctx.fillRect(0,0,384,24); ctx.fillStyle='black'; ctx.fillRect(0,0,100,24);
     return Array.from(Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]),x=>x.charCodeAt(0)));
   });
   // Un borrador Markdown inválido no debe bloquear una imagen independiente.
@@ -115,9 +115,27 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
   await page.getByLabel('Contenido a imprimir').selectOption('image');
   await page.getByLabel('Imagen PNG o JPEG').setInputFiles({name:'print.png',mimeType:'image/png',buffer:Buffer.from(imageBytes)});
   await expect(page.getByRole('button',{name:'Imprimir imagen',exact:true})).toBeEnabled();
-  await page.getByRole('button',{name:'Imprimir imagen',exact:true}).click();
-  await expect(page.getByLabel('Contenido a imprimir')).toBeDisabled();
-  await expect(page.locator('#message')).toContainText('confirmado por la impresora');
+  const previewBytes=()=>page.locator('#preview').evaluate(c=>{
+    const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    const bytes=new Uint8Array(c.height*48);
+    for(let i=0;i<c.width*c.height;i++)if(pixels[i*4]===0)bytes[i>>3]|=1<<(i&7);
+    return Array.from(bytes);
+  });
+  for(const mode of ['threshold','ordered','floyd']) {
+    await page.getByLabel('Representación de tonos').selectOption(mode);
+    const normal=await previewBytes();
+    await page.getByRole('checkbox',{name:'Invertir colores',exact:true}).check();
+    const inverted=await previewBytes();
+    expect(inverted).toEqual(normal.map((v,i)=>i<24*48 ? v^255 : 0));
+    await page.evaluate(()=>{window.printBytes=[];});
+    await page.getByRole('button',{name:'Imprimir imagen',exact:true}).click();
+    await expect(page.getByLabel('Contenido a imprimir')).toBeDisabled();
+    await expect(page.getByRole('checkbox',{name:'Invertir colores',exact:true})).toBeDisabled();
+    await expect(page.locator('#message')).toContainText('confirmado por la impresora');
+    expect(await page.evaluate(()=>window.printBytes)).toEqual(inverted);
+    await expect(page.getByRole('checkbox',{name:'Invertir colores',exact:true})).toBeEnabled();
+    await page.getByRole('checkbox',{name:'Invertir colores',exact:true}).uncheck();
+  }
   await page.getByRole('button', {name:'Desconectar'}).click();
   await expect(page.locator('#device-state')).toHaveText('Desconectada');
 });
