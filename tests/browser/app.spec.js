@@ -1,6 +1,54 @@
 import { test, expect } from '@playwright/test';
 import {mode} from './native-editor.js';
 
+for (const distance of [7,0]) {
+  test(`configured post-print distance ${distance} agrees with UI and transport`, async ({page}) => {
+    // Change only the exported source setting before app load, including the bundled app's external import.
+    await page.route('**/printer.js?*',async route => {
+      const response = await route.fetch();
+      const source = await response.text();
+      expect(source).toContain('export const POST_PRINT_RETRACTION_MM = 5;');
+      await route.fulfill({response,body:source.replace('export const POST_PRINT_RETRACTION_MM = 5;',`export const POST_PRINT_RETRACTION_MM = ${distance};`)});
+    });
+    await page.addInitScript(() => {
+      const device = new EventTarget(), notify = new EventTarget();
+      const reply = (id,payload) => {
+        const b = Uint8Array.from([34,33,id,0,payload.length,0,...payload,0,255]);
+        notify.value = new DataView(b.buffer);
+        notify.dispatchEvent(new Event('characteristicvaluechanged'));
+      };
+      notify.startNotifications = async () => notify;
+      window.motorCommands = [];
+      const control = {async writeValueWithoutResponse(b) {
+        if (b[2] === 0xa1) reply(0xa1,[0,0,0,0,0,0,0,0]);
+        if ([0xa3,0xa4].includes(b[2])) { window.motorCommands.push([b[2],b[6],b[7]]); reply(b[2],[window.rejectRetraction ? 1 : 0]); }
+        if (b[2] === 0xa9) reply(0xa9,[0]);
+        if (b[2] === 0xad) reply(0xaa,[0]);
+      }};
+      const data = {async writeValueWithoutResponse() {}};
+      device.gatt = {connected:false,async connect() {this.connected=true;return this;},async getPrimaryService() {return {async getCharacteristic(uuid) {return uuid.includes('ae01') ? control : uuid.includes('ae02') ? notify : data;}};},disconnect() {this.connected=false;device.dispatchEvent(new Event('gattserverdisconnected'));}};
+      Object.defineProperty(navigator,'bluetooth',{value:{async requestDevice() {return device;}}});
+    });
+    await page.goto('/');
+    await page.getByRole('button',{name:'Conectar impresora'}).click();
+    await expect(page.locator('#message')).toContainText('Prueba de papel completada');
+    await page.getByLabel('Tu texto').fill('Distancia configurable');
+    await page.getByRole('button',{name:'Imprimir texto',exact:true}).click();
+    await expect(page.locator('#message')).toContainText('Trabajo confirmado por la impresora');
+    if (distance) await expect(page.locator('#message')).toContainText(`retroceso automático de ${distance} mm`);
+    else await expect(page.locator('#message')).toContainText('retroceso automático desactivado');
+    expect(await page.evaluate(() => window.motorCommands.slice(2))).toEqual(distance ? [[0xa4,distance,0]] : []);
+    await expect(page.locator('#message')).not.toHaveClass('error');
+    if (distance) {
+      await page.evaluate(() => { window.rejectRetraction = true; });
+      await page.getByRole('button',{name:'Imprimir texto',exact:true}).click();
+      await expect(page.locator('#message')).toContainText(`retroceso automático de ${distance} mm`);
+      await expect(page.locator('#message')).toContainText('No repitas la impresión');
+      await expect(page.locator('#device-state')).toHaveText('Desconectada');
+    }
+  });
+}
+
 test('editor renders monochrome text and adapts to mobile and desktop', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
