@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import {mode} from './native-editor.js';
 
 test('editor renders monochrome text and adapts to mobile and desktop', async ({ page }) => {
   const errors = [];
@@ -32,7 +33,9 @@ test('editor renders monochrome text and adapts to mobile and desktop', async ({
 });
 
 test('plain LAN HTTP explains secure context without disabling editor', async ({ page }) => {
-  await page.goto(process.env.LAN_URL || 'http://192.168.1.128:18081');
+  // An insecure origin routed to the isolated server tests the same policy without LAN binding.
+  await page.route('http://mxw01-insecure.test/**',async route=>{const url=new URL(route.request().url());const response=await page.request.fetch(`${process.env.TEST_BASE_URL||'http://127.0.0.1:18085'}${url.pathname}${url.search}`);await route.fulfill({response});});
+  await page.goto('http://mxw01-insecure.test/');
   await expect(page.locator('#compatibility')).toContainText('HTTPS');
   await expect(page.getByRole('button', {name: 'Conectar impresora'})).toBeDisabled();
   await page.getByLabel('Tu texto').fill('Sigo pudiendo preparar texto.');
@@ -61,7 +64,8 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
       if (b[2] === 0xa9) reply(0xa9,[0]);
       if (b[2] === 0xad) setTimeout(() => reply(0xaa,[0]),100);
     }};
-    const data = {async writeValueWithoutResponse() {}};
+    window.printBytes=[];
+    const data = {async writeValueWithoutResponse(b) {window.printBytes.push(...b);}};
     device.gatt = {connected:false, async connect() {this.connected=true;return this;}, async getPrimaryService() {return {async getCharacteristic(uuid) {return uuid.includes('ae01') ? control : uuid.includes('ae02') ? notify : data;}};}, disconnect() {this.connected=false;device.dispatchEvent(new Event('gattserverdisconnected'));}};
     Object.defineProperty(navigator, 'bluetooth', {value:{async requestDevice() {return device;}}});
   });
@@ -86,14 +90,28 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
   await expect(page.getByRole('button', {name:'Avanzar papel',exact:true})).toBeDisabled();
   await expect(page.getByRole('button', {name:'Retroceder papel',exact:true})).toBeDisabled();
   await page.getByLabel('Distancia de papel (mm)').fill('5');
+  await mode(page,'Markdown');
+  await page.getByLabel('Texto Markdown').fill('# Título\n**Negrita** y *cursiva*\n- Café');
+  const expectedRaster=await page.locator('#preview').evaluate(c=>{
+    const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    const bytes=new Uint8Array(c.height*48);
+    for(let i=0;i<c.width*c.height;i++)if(pixels[i*4]===0)bytes[i>>3]|=1<<(i&7);
+    return Array.from(bytes);
+  });
   await page.getByRole('button', {name:'Imprimir texto', exact:true}).click();
+  await expect(page.locator('#note-editor')).toHaveAttribute('inert','');
+  await expect(page.getByLabel('Tipografía de la nota')).toBeDisabled();
   await expect(page.getByRole('button', {name:'Imprimir texto', exact:true})).toBeDisabled();
   await expect(page.locator('#message')).toContainText('confirmado por la impresora');
+  expect(await page.evaluate(()=>window.printBytes)).toEqual(expectedRaster);
   const imageBytes = await page.evaluate(() => {
     const c=document.createElement('canvas'); c.width=384; c.height=90;
     const ctx=c.getContext('2d'); ctx.fillStyle='white'; ctx.fillRect(0,0,384,90); ctx.fillStyle='black'; ctx.fillRect(0,0,100,90);
     return Array.from(Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]),x=>x.charCodeAt(0)));
   });
+  // Un borrador Markdown inválido no debe bloquear una imagen independiente.
+  await page.getByLabel('Texto Markdown').fill('- uno\n  - dos');
+  await expect(page.locator('#editor-status')).toContainText('anidadas');
   await page.getByLabel('Contenido a imprimir').selectOption('image');
   await page.getByLabel('Imagen PNG o JPEG').setInputFiles({name:'print.png',mimeType:'image/png',buffer:Buffer.from(imageBytes)});
   await expect(page.getByRole('button',{name:'Imprimir imagen',exact:true})).toBeEnabled();
