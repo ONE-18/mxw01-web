@@ -41,7 +41,7 @@ button.addEventListener('click', async () => {
 window.addEventListener('appinstalled', showInstalled);
 
 if (window.isSecureContext && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=intensity-restored-1', {updateViaCache:'none'}).catch(() => {
+  navigator.serviceWorker.register(BUILD_INFO.worker, {updateViaCache:'none'}).catch(() => {
     help.textContent = 'No se pudo preparar el modo sin conexión. La web sigue disponible; recarga con conexión para reintentarlo.';
   });
 }

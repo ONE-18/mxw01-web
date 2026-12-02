@@ -1,11 +1,6 @@
-// Incrementar la versión al cambiar cualquier recurso de la aplicación.
-const CACHE = 'mxw01-shell-intensity-restored-1';
-const ASSETS = [
-  './', './index.html', './app.css?v=intensity-restored-1', './style.css?v=intensity-restored-1', './app.js?v=intensity-restored-1',
-  './protocol.js', './layout.js', './rich-layout.js?v=toast-3', './printer.js?v=intensity-restored-1', './image.js?v=intensity-restored-1',
-  './pwa.js?v=intensity-restored-1', './manifest.webmanifest', './icons/icon-192.png',
-  './icons/icon-512.png', './icons/maskable-512.png',
-];
+// Build replaces both declarations from the complete output graph.
+const CACHE = 'mxw01-shell-development';
+const ASSETS = [];
 const assetURLs = new Set(ASSETS.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {

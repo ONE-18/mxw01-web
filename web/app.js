@@ -1,8 +1,8 @@
 import { WIDTH, ROW_BYTES } from './protocol.js';
-import { layoutRichText, drawRichText } from './rich-layout.js?v=toast-3';
+import { layoutRichText, drawRichText } from './rich-layout.js';
 import { createEditor } from './editor.js';
-import { Printer, MIN_PRINT_INTENSITY, MAX_PRINT_INTENSITY, DEFAULT_PRINT_INTENSITY } from './printer.js?v=intensity-restored-1';
-import { imageSize, monochrome, loadImage } from './image.js?v=intensity-restored-1';
+import { Printer, MIN_PRINT_INTENSITY, MAX_PRINT_INTENSITY, DEFAULT_PRINT_INTENSITY } from './printer.js';
+import { imageSize, monochrome, loadImage } from './image.js';
 
 const $ = id => document.getElementById(id);
 const text = $('text'), canvas = $('preview');
