@@ -21,7 +21,8 @@ test('build derives a stable version and complete local graph; source edits inva
   const sw=await readFile(join(root,'dist/sw.js'),'utf8');
   for(const p of ['app.js','app.css','style.css','pwa.js','printer.js','protocol.js','image.js','rich-layout.js','manifest.webmanifest','icons/icon-192.png']) assert.ok(sw.includes(`${p}?v=${first.id}`),p);
   assert.ok(sw.includes(`mxw01-shell-${first.id}`));assert.ok(!sw.includes('intensity-restored-1'));
-  build();assert.equal(JSON.parse(await readFile(join(root,'dist/version.json'),'utf8')).id,first.id);
+  const pwa=await readFile(join(root,'dist/pwa.js'),'utf8');
+  build();assert.equal(await readFile(join(root,'dist/pwa.js'),'utf8'),pwa,'same version must have identical immutable bytes');assert.equal(JSON.parse(await readFile(join(root,'dist/version.json'),'utf8')).id,first.id);
   await writeFile(join(root,'web/protocol.js'),printer+'\n// changed\n');
   build();assert.notEqual(JSON.parse(await readFile(join(root,'dist/version.json'),'utf8')).id,first.id);
  }finally{await rm(root,{recursive:true,force:true});}

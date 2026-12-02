@@ -17,7 +17,7 @@ for(const file of await files('dist')){
  if(!/\.(js|html|webmanifest)$/.test(file)||file==='dist/sw.js')continue;
  let source=await readFile(file,'utf8');
  source=source.replace(/(["'])([^"'\s]+\.(?:js|css|png|webmanifest))(?:\?[^"'\s]*)?\1/g,(all,q,path)=>/^(?:https?:|data:)/.test(path)?all:`${q}${path}?v=${id}${q}`);
- if(file==='dist/pwa.js')source=`const BUILD_INFO=${JSON.stringify(version)};\n`+source;
+ if(file==='dist/pwa.js')source=`const BUILD_INFO=${JSON.stringify({...metadata,id,worker:version.worker})};\n`+source;
  if(file==='dist/index.html')source=source.replace('V1 · PERSONAL',`${metadata.branch} · ${metadata.commit.slice(0,8)} · ${metadata.dirty===true?'modificado':metadata.dirty===false?'limpio':'estado desconocido'}`.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'));
  await writeFile(file,source);
 }
