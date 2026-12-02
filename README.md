@@ -1,5 +1,11 @@
 # MXW01 Web — v1
 
+## Flujo vigente de desarrollo y publicación
+
+`npm run deploy` ejecuta pruebas Node 22 → build → Chromium aislado → despliegue → comparación exacta por HTTPS, con rollback a la imagen anterior ante fallo. `npm run deploy -- --rollback` restaura la publicación previa. Versiones de recursos y precache automáticos; rama/commit/estado visibles; actualización PWA explícita y protegida entre ventanas. Uso, requisitos, límites y migración inicial: [publicación y versiones](docs/development-workflow.md).
+
+Las secciones de verificación de funcionalidades siguientes conservan evidencia histórica; sus versiones manuales, estados «sin commit» y comandos de publicación directa no describen el flujo vigente. No incrementar versiones a mano ni desplegar saltándose el script.
+
 Aplicación personal para imprimir texto e imágenes con una MXW01 desde Chrome Android mediante Web Bluetooth. Editor visual con formato, modo Markdown explícito, una familia tipográfica para toda la nota, tres tamaños y alineaciones, ajuste de líneas, previsualización monocroma y movimiento de papel. El contenido se procesa exclusivamente en el navegador y no se conserva al cerrar la pestaña. Sin cuentas, backend de impresión ni historial.
 
 ## Editor visual y Markdown
