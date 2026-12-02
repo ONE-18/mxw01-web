@@ -48,6 +48,7 @@ test('waiting update requires consent, cancel preserves draft, explicit acceptan
   await page.getByRole('button',{name:'Buscar actualizaciones',exact:true}).click();
   const apply=page.getByRole('button',{name:'Actualizar y recargar',exact:true});
   await expect(apply).toBeVisible();
+  await expect.poll(()=>page.evaluate(async()=>Boolean((await navigator.serviceWorker.getRegistration()).waiting))).toBe(true);
   expect(await page.evaluate(()=>navigator.serviceWorker.controller.scriptURL)).toBe(controller);
   page.once('dialog',dialog=>dialog.dismiss());await apply.click();
   await expect(page.getByLabel('Tu texto')).toHaveText('NO PERDER');
