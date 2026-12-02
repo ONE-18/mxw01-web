@@ -1,11 +1,25 @@
 import { WIDTH, ROW_BYTES } from './protocol.js';
 import { layoutRichText, drawRichText } from './rich-layout.js?v=toast-3';
 import { createEditor } from './editor.js';
-import { Printer } from './printer.js?v=retraction-3';
-import { imageSize, monochrome, loadImage } from './image.js?v=retraction-3';
+import { Printer, MIN_PRINT_INTENSITY, MAX_PRINT_INTENSITY, DEFAULT_PRINT_INTENSITY } from './printer.js?v=intensity-restored-1';
+import { imageSize, monochrome, loadImage } from './image.js?v=intensity-restored-1';
 
 const $ = id => document.getElementById(id);
 const text = $('text'), canvas = $('preview');
+$('intensity').min = MIN_PRINT_INTENSITY;
+$('intensity').max = MAX_PRINT_INTENSITY;
+$('intensity').value = DEFAULT_PRINT_INTENSITY;
+function updateIntensity() {
+  const value = Number($('intensity').value);
+  const maximum = value === MAX_PRINT_INTENSITY;
+  // Aproximación visual no calibrada: solo CSS, nunca píxeles ni bytes de impresión.
+  const fraction = (value - MIN_PRINT_INTENSITY) / (MAX_PRINT_INTENSITY - MIN_PRINT_INTENSITY);
+  canvas.style.opacity = String(0.25 + 0.75 * Math.max(0, Math.min(1, fraction)));
+  $('intensity-value').textContent = `${value} / ${MAX_PRINT_INTENSITY}${maximum ? ' · Máxima' : ''}`;
+  $('intensity').setAttribute('aria-valuetext',maximum ? `Máxima (${value})` : String(value));
+}
+$('intensity').addEventListener('input',updateIntensity);
+updateIntensity();
 const editor = createEditor(render);
 let raster = null;
 let uiBusy = false;
@@ -41,7 +55,7 @@ function updateControls() {
   for (const id of ['feed','retract']) $(id).disabled = uiBusy || !printer.connected || !validDistance;
   $('distance').disabled = uiBusy;
   editor.setDisabled(uiBusy || imageLoading);
-  for (const id of ['text','size','align','content','image-file','threshold','image-mode','rotation','mirror','invert']) $(id).disabled = uiBusy || imageLoading;
+  for (const id of ['text','size','align','content','image-file','threshold','image-mode','rotation','mirror','invert','intensity']) $(id).disabled = uiBusy || imageLoading;
 }
 
 function render() {
@@ -134,6 +148,7 @@ $('connect').addEventListener('click', async () => {
 
 async function send() {
   if (uiBusy || imageLoading || !printer.connected || !raster || renderError || ($('content').value === 'text' && (editor.empty || editor.invalid))) return;
+  const intensity = Number($('intensity').value);
   uiBusy = true; updateControls();
   $('progress').hidden = false; $('progress').value = 0;
   message('Comprobando la impresora…');
@@ -141,7 +156,7 @@ async function send() {
     const result = await printer.print(raster.slice(), canvas.height, value => {
       $('progress').value = value;
       message(value < 1 ? `Enviando… ${Math.round(value * 100)} %` : 'Datos enviados. Esperando confirmación de la impresora…');
-    });
+    }, {intensity});
     message(result === 'confirmed'
       ? `Trabajo confirmado por la impresora; ${printer.postPrintRetractionMm === 0
         ? 'retroceso automático desactivado'

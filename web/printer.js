@@ -3,6 +3,11 @@ import { command, ROW_BYTES, SERVICE, UUID } from './protocol.js';
 // Ajuste único del retroceso automático: entero de 0 a 30 mm; 0 lo desactiva.
 export const POST_PRINT_RETRACTION_MM = 5;
 
+// Escala nativa A2 acotada al rango documentado; no representa vatios.
+export const MIN_PRINT_INTENSITY = 0x10;
+export const MAX_PRINT_INTENSITY = 0x5d;
+export const DEFAULT_PRINT_INTENSITY = MAX_PRINT_INTENSITY;
+
 const SERVICES = [SERVICE, '0000af30-0000-1000-8000-00805f9b34fb'];
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -154,7 +159,10 @@ export class Printer {
     }
   }
 
-  async print(bytes, height, progress = () => {}) {
+  async print(bytes, height, progress = () => {}, { intensity = DEFAULT_PRINT_INTENSITY } = {}) {
+    if (!Number.isInteger(intensity) || intensity < MIN_PRINT_INTENSITY || intensity > MAX_PRINT_INTENSITY) {
+      throw new Error('La intensidad debe ser un entero entre 16 y 93.');
+    }
     if (this.busy || this.connecting) throw new Error('Ya hay una operación en curso.');
     if (!this.connected) throw new Error('Conecta primero la impresora.');
     if (!(bytes instanceof Uint8Array) || !Number.isInteger(height) || height < 1 || height > 4096 || bytes.length !== height * ROW_BYTES) {
@@ -163,13 +171,13 @@ export class Printer {
     this.busy = true;
     this.replies.clear();
     try {
-      for (const [id, payload] of [[0xb1,[0]], [0xa2,[0x5d]], [0xa1,[0]]]) {
+      for (const [id, payload] of [[0xb1,[0]], [0xa2,[intensity]], [0xa1,[0]]]) {
         await this.write(this.control, command(id, payload));
         await this.pause(10);
       }
       const status = await this.wait(0xa1);
       if (status.length < 8 || status[6] !== 0) throw new Error('La impresora no está lista. Revisa papel, tapa y alimentación.');
-      await this.write(this.control, command(0xa2, [0x5d]));
+      await this.write(this.control, command(0xa2, [intensity]));
       await this.pause(10);
       await this.write(this.control, command(0xa9, [height & 255, height >> 8, ROW_BYTES, 0], false));
       const accepted = await this.wait(0xa9);
