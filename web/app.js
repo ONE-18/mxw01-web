@@ -26,6 +26,19 @@ let uiBusy = false;
 let renderError = false;
 let selectedImage = null;
 let imageLoading = false;
+let updateLock = false;
+let updateLease;
+window.addEventListener('mxw01-update-guard',event=>{
+  const request=event.detail;
+  if(request.action==='release'){updateLock=false;clearTimeout(updateLease);updateControls();return;}
+  request.busy=uiBusy||imageLoading||printer.busy||printer.connecting;
+  request.dirty=Boolean(selectedImage)||text.value!==initialText||JSON.stringify(editor.blocks)!==initialBlocks;
+  if(request.action==='prepare'&&!request.busy){
+    updateLock=true;updateControls();
+    clearTimeout(updateLease);updateLease=setTimeout(()=>{updateLock=false;updateControls();},8000);
+  }
+});
+const initialText=text.value,initialBlocks=JSON.stringify(editor.blocks);
 const supported = window.isSecureContext && Boolean(navigator.bluetooth);
 const printer = new Printer({onState(state) {
   $('device-state').textContent = state === 'connected' ? (printer.device.name || 'MXW01 conectada') : state === 'connecting' ? 'Conectando…' : 'Desconectada';
@@ -45,17 +58,19 @@ function message(content, error = false) {
 }
 
 function updateControls() {
-  $('connect').disabled = !supported || uiBusy;
+  const busy=uiBusy||updateLock;
+  $('apply-update').disabled=busy||imageLoading||printer.busy||printer.connecting;
+  $('connect').disabled = !supported || busy;
   $('connect').textContent = printer.connected ? 'Desconectar' : 'Conectar impresora';
   const imageMode = $('content').value === 'image';
   $('print').textContent = imageMode ? 'Imprimir imagen' : 'Imprimir texto';
-  $('print').disabled = uiBusy || imageLoading || !printer.connected || !raster || (!imageMode && editor.empty) || renderError || (!imageMode && editor.invalid);
+  $('print').disabled = busy || imageLoading || !printer.connected || !raster || (!imageMode && editor.empty) || renderError || (!imageMode && editor.invalid);
   const distance = Number($('distance').value);
   const validDistance = Number.isInteger(distance) && distance >= 1 && distance <= 30;
-  for (const id of ['feed','retract']) $(id).disabled = uiBusy || !printer.connected || !validDistance;
-  $('distance').disabled = uiBusy;
-  editor.setDisabled(uiBusy || imageLoading);
-  for (const id of ['text','size','align','content','image-file','threshold','image-mode','rotation','mirror','invert','intensity']) $(id).disabled = uiBusy || imageLoading;
+  for (const id of ['feed','retract']) $(id).disabled = busy || !printer.connected || !validDistance;
+  $('distance').disabled = busy;
+  editor.setDisabled(busy || imageLoading);
+  for (const id of ['text','size','align','content','image-file','threshold','image-mode','rotation','mirror','invert','intensity']) $(id).disabled = busy || imageLoading;
 }
 
 function render() {
@@ -131,7 +146,7 @@ function render() {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (uiBusy) return;
+  if (uiBusy || updateLock) return;
   if (printer.connected) { printer.disconnect(); message('Impresora desconectada.'); return; }
   uiBusy = true; updateControls();
   let testing = false;
@@ -147,7 +162,7 @@ $('connect').addEventListener('click', async () => {
 });
 
 async function send() {
-  if (uiBusy || imageLoading || !printer.connected || !raster || renderError || ($('content').value === 'text' && (editor.empty || editor.invalid))) return;
+  if (uiBusy || updateLock || imageLoading || !printer.connected || !raster || renderError || ($('content').value === 'text' && (editor.empty || editor.invalid))) return;
   const intensity = Number($('intensity').value);
   uiBusy = true; updateControls();
   $('progress').hidden = false; $('progress').value = 0;
@@ -168,7 +183,7 @@ async function send() {
 
 $('print').addEventListener('click', () => send());
 async function move(direction) {
-  if (uiBusy || !printer.connected) return;
+  if (uiBusy || updateLock || !printer.connected) return;
   const distance = Number($('distance').value);
   if (!Number.isInteger(distance) || distance < 1 || distance > 30) {
     message('Escoge una distancia entera entre 1 y 30 mm.',true);

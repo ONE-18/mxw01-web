@@ -8,12 +8,34 @@ self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));
 });
 
-self.addEventListener('activate', event => {
-  event.waitUntil((async () => {
-    const names = await caches.keys();
-    await Promise.all(names.filter(name => name.startsWith('mxw01-shell-') && name !== CACHE).map(name => caches.delete(name)));
-    await self.clients.claim();
-  })());
+// Keep old static caches: an open older tab must retain its exact modules.
+// No user content is stored; cache removal is a manual browser-site-data action.
+self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+
+let applying=false;
+self.addEventListener('message',event=>{
+ if(event.data?.type!=='APPLY_UPDATE')return;
+ event.waitUntil((async()=>{
+  const reply=ok=>event.ports[0]?.postMessage({ok});
+  if(applying){reply(false);return;}applying=true;
+  const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  let activated=false;
+  try{
+   if(!windows.some(client=>client.id===event.source?.id)){reply(false);return;}
+   const safe=await Promise.all(windows.map(client=>new Promise(resolve=>{
+    const channel=new MessageChannel();
+    const timer=setTimeout(()=>{channel.port1.close();resolve(false);},2500);
+    channel.port1.onmessage=message=>{clearTimeout(timer);channel.port1.close();resolve(message.data?.safe===true);};
+    client.postMessage({type:'PREPARE_UPDATE'},[channel.port2]);
+   })));
+   const current=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+   if(safe.some(value=>!value)||current.some(client=>!windows.some(old=>old.id===client.id))){reply(false);return;}
+   activated=true;reply(true);await self.skipWaiting();
+  }finally{
+   if(!activated)for(const client of windows)client.postMessage({type:'RELEASE_UPDATE'});
+   applying=false;
+  }
+ })());
 });
 
 const shareURL = new URL('./share-target', self.registration.scope).href;
@@ -67,6 +89,13 @@ self.addEventListener('fetch', event => {
   }
   if (request.method !== 'GET') return;
   // Solo la interfaz estática: nunca almacenar contenido, archivos ni peticiones ajenas.
-  if (!assetURLs.has(request.url)) return;
+  if (!assetURLs.has(request.url)) {
+    // Exact old version only: never substitute new bytes for an old open tab.
+    const url=new URL(request.url);
+    if(url.origin===self.location.origin && /^[a-f0-9]{20}$/.test(url.searchParams.get('v')||'')){
+      event.respondWith(caches.match(request).then(hit=>hit||fetch(request)));
+    }
+    return;
+  }
   event.respondWith(caches.open(CACHE).then(async cache => (await cache.match(request)) || fetch(request)));
 });
