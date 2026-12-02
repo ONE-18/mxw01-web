@@ -1,9 +1,9 @@
 // Incrementar la versión al cambiar cualquier recurso de la aplicación.
-const CACHE = 'mxw01-shell-retraction-3';
+const CACHE = 'mxw01-shell-intensity-restored-1';
 const ASSETS = [
-  './', './index.html', './app.css?v=retraction-3', './style.css?v=retraction-3', './app.js?v=retraction-3',
-  './protocol.js', './layout.js', './rich-layout.js?v=toast-3', './printer.js?v=retraction-3', './image.js?v=retraction-3',
-  './pwa.js?v=retraction-3', './manifest.webmanifest', './icons/icon-192.png',
+  './', './index.html', './app.css?v=intensity-restored-1', './style.css?v=intensity-restored-1', './app.js?v=intensity-restored-1',
+  './protocol.js', './layout.js', './rich-layout.js?v=toast-3', './printer.js?v=intensity-restored-1', './image.js?v=intensity-restored-1',
+  './pwa.js?v=intensity-restored-1', './manifest.webmanifest', './icons/icon-192.png',
   './icons/icon-512.png', './icons/maskable-512.png',
 ];
 const assetURLs = new Set(ASSETS.map(path => new URL(path, self.registration.scope).href));

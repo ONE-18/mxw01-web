@@ -8,10 +8,10 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="app.css?v=retraction-3">
-  <link rel="stylesheet" href="style.css?v=retraction-3">
-  <script type="module" src="app.js?v=retraction-3"></script>
-  <script type="module" src="pwa.js?v=retraction-3"></script>
+  <link rel="stylesheet" href="app.css?v=intensity-restored-1">
+  <link rel="stylesheet" href="style.css?v=intensity-restored-1">
+  <script type="module" src="app.js?v=intensity-restored-1"></script>
+  <script type="module" src="pwa.js?v=intensity-restored-1"></script>
 </head>
 <body>
   <div class="shell">
@@ -24,6 +24,7 @@
       <div class="workspace">
         <section class="editor panel" aria-labelledby="editor-heading"><div class="section-title"><h2 id="editor-heading">01 / Tu contenido</h2><span>TEXTO / IMAGEN</span></div>
           <label for="content">Contenido a imprimir</label><select id="content"><option value="text">Texto</option><option value="image">Imagen</option></select>
+          <div class="print-settings"><label for="intensity">Intensidad de impresión</label><input id="intensity" type="range" min="16" max="93" step="1" value="93" aria-describedby="intensity-hint" title="Ajusta la intensidad de impresión y su simulación visual orientativa."><output id="intensity-value" for="intensity">93 / 93 · Máxima</output><p id="intensity-hint" class="hint">Intensidad para texto e imagen · Máxima (93) por defecto. Escala nativa 16–93. La vista previa simula el cambio de intensidad, pero no está calibrada; no cambia el bitmap enviado, el umbral ni los puntos.</p></div>
           <div id="text-editor">
           <div id="note-editor"></div>
           <textarea id="text" hidden aria-hidden="true">Una cosa cada vez.
@@ -39,7 +40,7 @@ Haz espacio para lo importante.</textarea>
             <label for="invert"><input id="invert" type="checkbox"> Invertir colores</label>
             <label for="image-mode">Representación de tonos</label><select id="image-mode"><option value="threshold">Blanco y negro · umbral</option><option value="ordered">Puntos ordenados · Bayer</option><option value="floyd">Puntos difusos · Floyd–Steinberg</option></select><label for="threshold">Umbral blanco y negro</label><input id="threshold" type="range" min="0" max="255" value="160"><p class="hint">El reflejo se aplica después de rotar, sobre los ejes de la vista previa. Los puntos simulan grises y transparencias sobre blanco. Invertir colores intercambia blanco y negro después del umbral o tramado, sin cambiar el original ni el relleno blanco del papel. La opción se reinicia al cargar otra imagen. El deslizador ajusta la oscuridad (128 neutro en puntos). Se conserva la proporción a 384 px. Máximo 10 MB, 24 megapíxeles y 4096 filas. Todo se procesa en este dispositivo.</p></div>
         </section>
-        <section class="preview-panel panel" aria-labelledby="preview-heading"><div class="section-title"><h2 id="preview-heading">02 / Vista previa</h2><span>384 PX</span></div><div class="paper-bed"><div class="paper"><canvas id="preview" width="384" height="100" role="img" aria-label="Previsualización del texto en blanco y negro"></canvas></div></div><p id="dimensions" class="dimensions"></p><div class="actions"><button id="print" class="primary" disabled>Imprimir texto</button></div>
+        <section class="preview-panel panel" aria-labelledby="preview-heading"><div class="section-title"><h2 id="preview-heading">02 / Vista previa</h2><span>384 PX</span></div><div class="paper-bed"><div class="paper"><canvas id="preview" width="384" height="100" role="img" aria-label="Vista previa de texto e imagen: bitmap blanco y negro con simulación visual de intensidad" aria-describedby="preview-simulation"></canvas></div></div><p id="preview-simulation" class="hint">Simulación orientativa de intensidad; el resultado depende del papel y de la impresora.</p><p id="dimensions" class="dimensions"></p><div class="actions"><button id="print" class="primary" disabled>Imprimir texto</button></div>
           <div class="paper-controls"><label for="distance">Distancia de papel (mm)</label><input id="distance" type="number" min="1" max="30" step="1" value="5" inputmode="numeric" aria-describedby="motion-hint"><div class="actions"><button id="feed" class="secondary" disabled>Avanzar papel</button><button id="retract" class="secondary" disabled>Retroceder papel</button></div><p class="hint" id="motion-hint">De 1 a 30 mm por movimiento, aproximadamente. No retrocedas hasta sacar el papel del rodillo.</p></div>
           <progress id="progress" max="1" value="0" hidden aria-label="Progreso de envío"></progress><p id="message" role="status" aria-live="polite">Prepara tu nota y conecta la impresora cuando estés listo.</p></section>
       </div>

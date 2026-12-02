@@ -48,6 +48,50 @@ test('sends serial 20-byte chunks and distinguishes completion from missing conf
   }
 });
 
+test('per-job intensity drives both exact A2 frames and defaults back to maximum', async () => {
+  const { Printer } = await import('../web/printer.js');
+  const { command } = await import('../web/protocol.js');
+  const fake = rig();
+  const printer = new Printer({bluetooth:fake.bluetooth,pause:async () => {}});
+  await printer.connect();
+  for (const intensity of [16,42,93,undefined]) {
+    fake.calls.length = 0;
+    assert.equal(await printer.print(new Uint8Array(48),1,undefined,{intensity}),'confirmed');
+    assert.deepEqual(fake.calls.filter(b => b[2] === 0xa2), Array.from({length:2}, () => [...command(0xa2,[intensity ?? 93])])) ;
+  }
+  printer.disconnect();
+});
+
+test('intensity bounds are exported and invalid values have no transport or state side effects', async () => {
+  const { Printer, MIN_PRINT_INTENSITY, MAX_PRINT_INTENSITY, DEFAULT_PRINT_INTENSITY } = await import('../web/printer.js');
+  assert.equal(MIN_PRINT_INTENSITY,16);
+  assert.equal(MAX_PRINT_INTENSITY,93);
+  assert.equal(DEFAULT_PRINT_INTENSITY,93);
+  const fake = rig();
+  const printer = new Printer({bluetooth:fake.bluetooth,pause:async () => {}});
+  await printer.connect();
+  printer.replies.set(0xa1,new Uint8Array([7]));
+  for (const intensity of [0,1,15,94,255,-1,16.5,NaN,Infinity,-Infinity,'93','',null,true,{},[]]) {
+    await assert.rejects(printer.print(new Uint8Array(48),1,undefined,{intensity}),/intensidad.*entero entre 16 y 93/i);
+    assert.equal(fake.calls.length,0);
+    assert.equal(printer.busy,false);
+    assert.equal(printer.connected,true);
+    assert.deepEqual(printer.replies.get(0xa1),new Uint8Array([7]));
+  }
+  printer.disconnect();
+});
+
+test('intensity is captured once before asynchronous writes', async () => {
+  const { Printer } = await import('../web/printer.js');
+  const fake = rig();
+  const options = {intensity:16};
+  const printer = new Printer({bluetooth:fake.bluetooth,pause:async () => { options.intensity=93; }});
+  await printer.connect();
+  assert.equal(await printer.print(new Uint8Array(48),1,undefined,options),'confirmed');
+  assert.deepEqual(fake.calls.filter(b => b[2] === 0xa2).map(b => b[6]),[16,16]);
+  printer.disconnect();
+});
+
 test('post-print retraction defaults to the exported setting and accepts a custom distance', async () => {
   const { Printer, POST_PRINT_RETRACTION_MM } = await import('../web/printer.js');
   assert.equal(POST_PRINT_RETRACTION_MM,5);
