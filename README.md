@@ -1,5 +1,11 @@
 # MXW01 Web — v1
 
+## Flujo vigente de desarrollo y publicación
+
+`npm run deploy` ejecuta pruebas Node 22 → build → Chromium aislado → despliegue → comparación exacta por HTTPS, con rollback a la imagen anterior ante fallo. `npm run deploy -- --rollback` restaura la publicación previa. Versiones de recursos y precache automáticos; rama/commit/estado visibles; actualización PWA explícita y protegida entre ventanas. Uso, requisitos, límites y migración inicial: [publicación y versiones](docs/development-workflow.md).
+
+Las secciones de verificación de funcionalidades siguientes conservan evidencia histórica; sus versiones manuales, estados «sin commit» y comandos de publicación directa no describen el flujo vigente. No incrementar versiones a mano ni desplegar saltándose el script.
+
 Aplicación personal para imprimir texto e imágenes con una MXW01 desde Chrome Android mediante Web Bluetooth. Editor visual con formato, modo Markdown explícito, una familia tipográfica para toda la nota, tres tamaños y alineaciones, ajuste de líneas, previsualización monocroma y movimiento de papel. El contenido se procesa exclusivamente en el navegador y no se conserva al cerrar la pestaña. Sin cuentas, backend de impresión ni historial.
 
 ## Editor visual y Markdown
@@ -10,7 +16,7 @@ Markdown se interpreta y serializa con **ToastMark, incluido en TOAST UI**. La a
 
 HTML (incluido `<strong>`), enlaces, imágenes, código, tablas, citas, tareas, H3–H6 y listas anidadas no son formatos imprimibles. En Markdown generan un aviso claro, mantienen íntegra la fuente y deshabilitan solo la impresión de texto. No se ejecutan ni se cargan URLs remotas. La previsualización HTML de la biblioteca se sanea con una lista mínima de etiquetas y sin atributos. Pegar y soltar no permiten importar HTML o imágenes remotas; pegar inserta exclusivamente `text/plain`. El texto recibido desde Compartir se importa mediante HTML escapado como texto literal, sin interpretar Markdown. Una imagen seleccionada sigue siendo independiente de errores del borrador de texto. No hay conexión ni impresión automática.
 
-**Tipografía de la nota**, tamaño y alineación son metadatos globales externos al editor: Sans/Serif/Mono genéricos locales, tres tamaños y alineaciones. No se exportan en Markdown. La vista previa monocroma de papel es la referencia exacta: ese mismo canvas se empaqueta para BLE. Se mantienen 384 px de ancho, 4096 filas y 5000 caracteres (texto imprimible en WYSIWYG, fuente en Markdown). No se trunca ni imprime una nota demasiado alta; se rechaza abrir Markdown si el escape supera 5000. Las fuentes y emojis dependen del dispositivo.
+**Tipografía de la nota**, tamaño y alineación son metadatos globales externos al editor: Sans/Serif/Mono genéricos locales, tres tamaños y alineaciones. No se exportan en Markdown. El bitmap monocromo del canvas es la referencia exacta que se empaqueta para BLE; su presentación en pantalla añade una simulación orientativa de intensidad sin modificar los píxeles. Se mantienen 384 px de ancho, 4096 filas y 5000 caracteres (texto imprimible en WYSIWYG, fuente en Markdown). No se trunca ni imprime una nota demasiado alta; se rechaza abrir Markdown si el escape supera 5000. Las fuentes y emojis dependen del dispositivo.
 
 `web/editor.js` instancia el componente completo y las políticas de entrada/conversión. `web/rich-text.js` adapta AST/HTML inerte a impresión, `web/print-model.js` valida transacciones del modelo oficial ProseMirror, y `web/rich-layout.js` conserva la composición/raster. El HTML generado por `getHTML()` se sanea antes del adaptador, nunca se utiliza HTML externo sin escapar. Los eventos IME son responsabilidad de la biblioteca/ProseMirror; selección táctil, teclado móvil y ergonomía requieren Android real.
 
@@ -63,7 +69,7 @@ Tras desplegar, abrir con conexión y cerrar todas las ventanas/pestañas de la 
 
 ## Impresión de imágenes
 
-Selecciona Imagen en Contenido a imprimir y carga un PNG o JPEG (hasta 10 MB y 24 megapíxeles). Se ajusta proporcionalmente a 384 píxeles de ancho, con máximo 4096 filas y relleno blanco hasta 90 filas para imágenes muy bajas. Transparencias sobre fondo blanco, conversión por luminancia y umbral ajustable de 0 a 255. La previsualización utiliza exactamente el raster enviado a la impresora; no se suben archivos ni se cargan URLs externas. Cambiar a texto conserva la nota y permite volver a la imagen seleccionada durante la misma sesión.
+Selecciona Imagen en Contenido a imprimir y carga un PNG o JPEG (hasta 10 MB y 24 megapíxeles). Se ajusta proporcionalmente a 384 píxeles de ancho, con máximo 4096 filas y relleno blanco hasta 90 filas para imágenes muy bajas. Transparencias sobre fondo blanco, conversión por luminancia y umbral ajustable de 0 a 255. El bitmap de la previsualización utiliza exactamente el raster enviado a la impresora, con una simulación visual de intensidad solo en pantalla; no se suben archivos ni se cargan URLs externas. Cambiar a texto conserva la nota y permite volver a la imagen seleccionada durante la misma sesión.
 
 **Invertir colores** (desactivado por defecto) intercambia el blanco y negro final después del umbral o del tramado Bayer/Floyd–Steinberg: no cambia el original ni la difusión de error. Las transparencias se componen primero sobre blanco y también se invierten dentro de la imagen; el relleno hasta 90 filas permanece blanco. Funciona con rotación y reflejos, se conserva al alternar Texto/Imagen y se reinicia al cargar o recibir otra imagen. No afecta al texto y se bloquea durante carga, conexión o impresión. Vista previa y bytes BLE representan el mismo negativo. No aumenta los límites de tamaño ni promete calidad fotográfica en papel.
 
@@ -71,15 +77,41 @@ Verificación aislada de inversión en `features/image-inversion`, basada en `fe
 
 Se usa el mismo transporte BLE y confirmación que texto. Validado con pruebas unitarias y Chromium, incluido envío de imagen mediante GATT simulado. Pendiente impresión física de imágenes y validación en Android real; no afirmar calidad de papel a partir de los tests. Sin recorte, PDF o procesamiento por lotes. Rotación, reflejos y tramado Bayer/Floyd–Steinberg disponibles.
 
+## Intensidad de impresión
+
+Control global **Intensidad de impresión** para texto e imágenes, separado del umbral, tramado e inversión. Cada carga nueva selecciona **Máxima (93)**; no se persiste. Admite enteros de **16 a 93** (escala nativa A2 `0x10`–`0x5D`, paso 1), muestra el valor elegido y se bloquea durante conexión, operaciones y carga de imagen. Ajusta el calentamiento solicitado a la impresora y muestra una simulación visual orientativa, sin modificar los píxeles del canvas ni el raster BLE. No expresa vatios, energía porcentual ni una relación proporcional de potencia.
+
+**Simulación orientativa de intensidad; el resultado depende del papel y de la impresora.** El deslizador actualiza al instante la opacidad CSS del mismo canvas de texto e imagen sobre papel blanco, de 0,25 (16) a 1 (93). Es una elección estética no calibrada, no una predicción de oscuridad física ni una relación proporcional de energía. En 93 conserva la apariencia anterior. No vuelve a renderizar ni modifica RGBA, umbral, tramado, inversión o bytes: la intensidad real solo se aplica una vez mediante A2. El aviso visible también describe el canvas para accesibilidad.
+
+`web/printer.js` exporta `MIN_PRINT_INTENSITY`, `MAX_PRINT_INTENSITY` y `DEFAULT_PRINT_INTENSITY` (93). La API `printer.print(bytes, height, progress, {intensity: 16})` captura el valor al iniciar el trabajo y envía ese mismo valor en **ambos comandos A2**. Omitir la opción vuelve al máximo en cada trabajo, sin heredar el anterior. Rechaza valores no enteros o fuera de rango antes de escribir bytes o alterar el estado. No cambia la prueba inicial de motor, los movimientos manuales ni el retroceso normal configurable de 5 mm; no incluye retorno experimental al inicio.
+
+El rango se limita al documentado por [JoshBothell](https://github.com/JoshBothell/MXW01-ThermalPrinterDriver/blob/main/docs/protocol.md). Sus pruebas no observaron más oscuridad por encima de `0x5D` en su firmware: es una referencia, no un límite universal demostrado para todas las unidades. No se ofrecen 94–255 ni calentamiento experimental. El control no promete corregir zonas negras pálidas; papel, batería y firmware requieren pruebas físicas independientes.
+
+Rama `features/print-intensity`, sin commit ni push. Publicación de este ajuste autorizada por el usuario. Se conserva la restauración normal no confirmada previa en `.git/backup-normal-before-intensity-20261201T003319Z/` (tar de archivos, diff binario, estado, rama y HEAD). Caché y recursos modificados: `intensity-2`, sin `skipWaiting`. Pruebas aisladas: imagen `mxw01-web:intensity-test`, contenedor `mxw01-intensity-test`, **127.0.0.1:18089**, filesystem read-only, tmpfs, sin capabilities. GATT simulado no acredita calidad en papel ni validación Android.
+
+Pruebas de la intensidad: **56/56 Node** (48 de nivel superior y 8 subpruebas), **40/40 Chromium**, sin omitidas; `npm run build`, build Docker y `git diff --check` correctos. TDD rojo→verde para A2 seleccionado, validación sin efectos, control global ausente, bloqueo y paso del valor desde la interfaz al transporte. Se comprueban dos frames A2 completos por trabajo, mínimo/intermedio/máximo/default, snapshot del valor, texto e imágenes con cambios 16→93→16, bitmap/raster intactos, inversión independiente, reinicio al recargar, bloqueo durante decodificación y caché/offline actualizada. La captura única de opciones y el bloqueo de carga comparten implementación ya cubierta y se añaden como regresiones, no como rojos fabricados.
+
 ## Retroceso automático después de imprimir
 
-Cada impresión de texto o imagen solicita **un único retroceso de unos 5 mm** (A4, distancia `[5, 0]`) tras recibir AA, esperar 500 ms y comprobar reposo mediante una respuesta A1 nueva (al menos 8 bytes, estado 0 y error 0). Conserva el bloqueo de impresión hasta recibir el ACK del movimiento y confirmar de nuevo reposo. El movimiento manual y la prueba inicial de 3 mm permanecen independientes; no se añaden filas blancas ni avance automático.
+Por defecto, cada impresión de texto o imagen solicita **un único retroceso de unos 5 mm** (A4, distancia `[5, 0]`) tras recibir AA, esperar 500 ms y comprobar reposo mediante una respuesta A1 nueva (al menos 8 bytes, estado 0 y error 0). Conserva el bloqueo de impresión hasta recibir el ACK del movimiento y confirmar de nuevo reposo. El movimiento manual y la prueba inicial de 3 mm permanecen independientes; no se añaden filas blancas ni avance automático.
+
+### Cambiar la distancia (sin añadir controles a la interfaz)
+
+Edita únicamente la constante exportada al principio de **`web/printer.js`**:
+
+```js
+export const POST_PRINT_RETRACTION_MM = 5;
+```
+
+Admite un **entero de 0 a 30 mm**; **`0` desactiva** el retroceso automático, la espera de 500 ms y sus comprobaciones de motor posteriores a AA. La confirmación de impresión y su tratamiento de errores se conservan. No afecta al movimiento manual ni a la prueba inicial. No cambies `dist/printer.js`: es un archivo generado. Para pruebas/integraciones, `new Printer({postPrintRetractionMm: 7})` permite otra distancia por instancia; el constructor valida el valor antes de conectar o enviar bytes. `printer.postPrintRetractionMm` conserva el valor elegido al construir; transporte, mensaje de éxito y error de retroceso usan esa misma propiedad, sin otra cifra fija en la interfaz.
+
+Después de editar, ejecuta `npm run build` y reconstruye la imagen del destino autorizado. Para la PWA, incrementa conjuntamente la versión de `web/sw.js` (`CACHE` y `ASSETS`), los módulos importados en `web/app.js`, los recursos de `web/index.html` y el registro de `web/pwa.js` (actualmente `intensity-restored-1`). Tras publicar con autorización, abre con conexión y cierra todas las ventanas/pestañas de la app para que se active la nueva caché; no se utiliza `skipWaiting`. Las pruebas aisladas siguientes no despliegan producción.
 
 Sin confirmación de impresión, con error o desconexión previa no se envía A4. Si la impresión ya terminó pero falla el retroceso o su comprobación, se desconecta y avisa expresamente: **«La impresión terminó, pero … retroceso … No repitas la impresión»**. No hay reintentos de impresión ni de movimiento. AA conserva su interpretación anterior; no se cambia su payload.
 
 **Precaución:** la distancia es aproximada y depende del firmware. Retroceder 5 mm puede sacar el papel del rodillo si queda poco enganchado. Mantén papel suficiente y comprueba el resultado. ACK y reposo acreditan protocolo, no movimiento físico; esta ampliación solo se verifica con GATT simulado, sin acciones sobre la impresora real ni evidencia física o Android.
 
-Desarrollo aislado en `features/post-print-retraction` desde `master` (`7bd2055`), sin commit, push ni despliegue en producción. Shell, transporte y registro del worker versionados como `retraction-2`, caché `mxw01-shell-retraction-2`, ASSETS sincronizado, sin `skipWaiting`. Contenedor exclusivo `mxw01-retraction-test`, imagen `mxw01-web:retraction-test`, loopback **18087**, filesystem read-only, tmpfs y sin capabilities:
+Ajuste configurable desarrollado sin nuevos commits, push ni despliegue en producción, sobre `8314ddc` en `features/post-print-retraction`. La PR #5 ya estaba fusionada al consultar su estado; no se modifica. Shell, transporte y registro del worker versionados como `retraction-3`, caché `mxw01-shell-retraction-3`, ASSETS sincronizado, sin `skipWaiting`. Contenedor exclusivo `mxw01-retraction-test`, imagen `mxw01-web:retraction-test`, loopback **18087**, filesystem read-only, tmpfs y sin capabilities:
 
 ```sh
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work node:22.22.0-alpine sh -c 'npm run build && npm test'
@@ -90,7 +122,7 @@ docker run --rm --ipc=host --network host --user "$(id -u):$(id -g)" -e HOME=/tm
 
 TDD: primero rojo por ausencia de A1/A4/A1; después rojo por mensaje genérico al faltar el ACK; Chromium primero rojo por ausencia del mensaje de retroceso. Un segundo rojo de desconexión asíncrona detectó y eliminó el texto contradictorio de impresión parcial: la causa técnica se conserva en `cause`, no se añade al mensaje visible. Cobertura adicional de regresión: rechazo/ACK vacío, error o longitud inválida de estado, motor ocupado antes y después, respuesta ausente, desconexión, respuestas antiguas A1/A4, bloqueo durante ACK y reposo final, y timeout de impresión sin A4. Texto e imágenes conservan comparación de todos los bytes BLE con el preview.
 
-Resultado final aislado: `npm run build` y build Docker correctos, **49/49 pruebas Node** (41 de nivel superior y 8 subpruebas), **36/36 Chromium**, sin omitidas; `git diff --check` correcto. Node 22.22.0 en contenedor, Playwright 1.58.2. Producción y contenedores de comparación sin modificar.
+Resultado final aislado del ajuste configurable: `npm run build` y build Docker correctos, **53/53 pruebas Node** (45 de nivel superior y 8 subpruebas), **38/38 Chromium**, sin omitidas; `git diff --check` correcto. TDD adicional rojo→verde para constante/valor por defecto y distancias 7/30, desactivación con 0, rechazo de valores inválidos sin Bluetooth/bytes y distancia del mensaje de error. Chromium cambia solo la constante servida a 7/0 y comprueba transporte y mensaje juntos; conserva la cobertura de 5 mm por defecto. Se corrigió una aserción PWA heredada que aún esperaba `retraction-1` y se comprueba el registro `retraction-3`. Node 22.22.0 en contenedor, Playwright 1.58.2. Producción sin modificar; no hay validación física nueva.
 
 ## Movimiento manual de papel
 
@@ -154,3 +186,7 @@ Se prueban servicios AE30 y AF30; el selector permite elegir el dispositivo y de
 Máximo 5000 caracteres y 4096 filas, sin reintentos automáticos. Ante error o falta de confirmación se desconecta: comprobar papel antes de repetir para evitar duplicados parciales. Mantener abierta la página durante el trabajo. La familia tipográfica elegida depende del dispositivo, pero vista previa y envío usan el mismo raster. Emojis y glifos no disponibles pueden no reproducirse. La interfaz es adaptable a PC; Bluetooth Windows/Linux queda fuera de la validación v1.
 
 Las imágenes se desarrollan en `features/image-printing`; no se fusiona ni despliega automáticamente esta rama. Para pruebas aisladas puede usarse `TEST_BASE_URL` en Playwright; la prueba de contexto inseguro se enruta al mismo servicio aislado sin depender de producción.
+
+## Exploración QR retirada
+
+La app no incluye modo QR/Raw. La investigación, pruebas con teléfono y propuesta de visor independiente quedan en [el traspaso QR](docs/qr-exploration.md); no forman parte del alcance actual.

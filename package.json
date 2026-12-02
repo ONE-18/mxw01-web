@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test tests/*.test.js",
     "test:browser": "playwright test",
-    "build": "node scripts/build.js"
+    "build": "node scripts/build.js",
+    "deploy": "flock -n .git/mxw01-deploy.lock node scripts/deploy.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",

@@ -1,17 +1,44 @@
 import { WIDTH, ROW_BYTES } from './protocol.js';
-import { layoutRichText, drawRichText } from './rich-layout.js?v=toast-3';
+import { layoutRichText, drawRichText } from './rich-layout.js';
 import { createEditor } from './editor.js';
-import { Printer } from './printer.js?v=retraction-2';
-import { imageSize, monochrome, loadImage } from './image.js?v=retraction-2';
+import { Printer, MIN_PRINT_INTENSITY, MAX_PRINT_INTENSITY, DEFAULT_PRINT_INTENSITY } from './printer.js';
+import { imageSize, monochrome, loadImage } from './image.js';
 
 const $ = id => document.getElementById(id);
 const text = $('text'), canvas = $('preview');
+$('intensity').min = MIN_PRINT_INTENSITY;
+$('intensity').max = MAX_PRINT_INTENSITY;
+$('intensity').value = DEFAULT_PRINT_INTENSITY;
+function updateIntensity() {
+  const value = Number($('intensity').value);
+  const maximum = value === MAX_PRINT_INTENSITY;
+  // Aproximación visual no calibrada: solo CSS, nunca píxeles ni bytes de impresión.
+  const fraction = (value - MIN_PRINT_INTENSITY) / (MAX_PRINT_INTENSITY - MIN_PRINT_INTENSITY);
+  canvas.style.opacity = String(0.25 + 0.75 * Math.max(0, Math.min(1, fraction)));
+  $('intensity-value').textContent = `${value} / ${MAX_PRINT_INTENSITY}${maximum ? ' · Máxima' : ''}`;
+  $('intensity').setAttribute('aria-valuetext',maximum ? `Máxima (${value})` : String(value));
+}
+$('intensity').addEventListener('input',updateIntensity);
+updateIntensity();
 const editor = createEditor(render);
 let raster = null;
 let uiBusy = false;
 let renderError = false;
 let selectedImage = null;
 let imageLoading = false;
+let updateLock = false;
+let updateLease;
+window.addEventListener('mxw01-update-guard',event=>{
+  const request=event.detail;
+  if(request.action==='release'){updateLock=false;clearTimeout(updateLease);updateControls();return;}
+  request.busy=uiBusy||imageLoading||printer.busy||printer.connecting;
+  request.dirty=Boolean(selectedImage)||text.value!==initialText||JSON.stringify(editor.blocks)!==initialBlocks;
+  if(request.action==='prepare'&&!request.busy){
+    updateLock=true;updateControls();
+    clearTimeout(updateLease);updateLease=setTimeout(()=>{updateLock=false;updateControls();},8000);
+  }
+});
+const initialText=text.value,initialBlocks=JSON.stringify(editor.blocks);
 const supported = window.isSecureContext && Boolean(navigator.bluetooth);
 const printer = new Printer({onState(state) {
   $('device-state').textContent = state === 'connected' ? (printer.device.name || 'MXW01 conectada') : state === 'connecting' ? 'Conectando…' : 'Desconectada';
@@ -31,17 +58,19 @@ function message(content, error = false) {
 }
 
 function updateControls() {
-  $('connect').disabled = !supported || uiBusy;
+  const busy=uiBusy||updateLock;
+  $('apply-update').disabled=busy||imageLoading||printer.busy||printer.connecting;
+  $('connect').disabled = !supported || busy;
   $('connect').textContent = printer.connected ? 'Desconectar' : 'Conectar impresora';
   const imageMode = $('content').value === 'image';
   $('print').textContent = imageMode ? 'Imprimir imagen' : 'Imprimir texto';
-  $('print').disabled = uiBusy || imageLoading || !printer.connected || !raster || (!imageMode && editor.empty) || renderError || (!imageMode && editor.invalid);
+  $('print').disabled = busy || imageLoading || !printer.connected || !raster || (!imageMode && editor.empty) || renderError || (!imageMode && editor.invalid);
   const distance = Number($('distance').value);
   const validDistance = Number.isInteger(distance) && distance >= 1 && distance <= 30;
-  for (const id of ['feed','retract']) $(id).disabled = uiBusy || !printer.connected || !validDistance;
-  $('distance').disabled = uiBusy;
-  editor.setDisabled(uiBusy || imageLoading);
-  for (const id of ['text','size','align','content','image-file','threshold','image-mode','rotation','mirror','invert']) $(id).disabled = uiBusy || imageLoading;
+  for (const id of ['feed','retract']) $(id).disabled = busy || !printer.connected || !validDistance;
+  $('distance').disabled = busy;
+  editor.setDisabled(busy || imageLoading);
+  for (const id of ['text','size','align','content','image-file','threshold','image-mode','rotation','mirror','invert','intensity']) $(id).disabled = busy || imageLoading;
 }
 
 function render() {
@@ -117,7 +146,7 @@ function render() {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (uiBusy) return;
+  if (uiBusy || updateLock) return;
   if (printer.connected) { printer.disconnect(); message('Impresora desconectada.'); return; }
   uiBusy = true; updateControls();
   let testing = false;
@@ -133,7 +162,8 @@ $('connect').addEventListener('click', async () => {
 });
 
 async function send() {
-  if (uiBusy || imageLoading || !printer.connected || !raster || renderError || ($('content').value === 'text' && (editor.empty || editor.invalid))) return;
+  if (uiBusy || updateLock || imageLoading || !printer.connected || !raster || renderError || ($('content').value === 'text' && (editor.empty || editor.invalid))) return;
+  const intensity = Number($('intensity').value);
   uiBusy = true; updateControls();
   $('progress').hidden = false; $('progress').value = 0;
   message('Comprobando la impresora…');
@@ -141,9 +171,11 @@ async function send() {
     const result = await printer.print(raster.slice(), canvas.height, value => {
       $('progress').value = value;
       message(value < 1 ? `Enviando… ${Math.round(value * 100)} %` : 'Datos enviados. Esperando confirmación de la impresora…');
-    });
+    }, {intensity});
     message(result === 'confirmed'
-      ? 'Trabajo confirmado por la impresora; retroceso automático de 5 mm aproximadamente confirmado por protocolo. Comprueba el resultado en papel.'
+      ? `Trabajo confirmado por la impresora; ${printer.postPrintRetractionMm === 0
+        ? 'retroceso automático desactivado'
+        : `retroceso automático de ${printer.postPrintRetractionMm} mm aproximadamente confirmado por protocolo`}. Comprueba el resultado en papel.`
       : 'Datos enviados, pero sin confirmación de finalización. Se ha desconectado por seguridad; revisa el papel antes de reconectar y repetir.', result !== 'confirmed');
   } catch (error) { message(`${error.message} No se reintentará automáticamente.`, true); }
   finally { uiBusy = false; $('progress').hidden = true; updateControls(); }
@@ -151,7 +183,7 @@ async function send() {
 
 $('print').addEventListener('click', () => send());
 async function move(direction) {
-  if (uiBusy || !printer.connected) return;
+  if (uiBusy || updateLock || !printer.connected) return;
   const distance = Number($('distance').value);
   if (!Number.isInteger(distance) || distance < 1 || distance > 30) {
     message('Escoge una distancia entera entre 1 y 30 mm.',true);
