@@ -180,3 +180,7 @@ Se prueban servicios AE30 y AF30; el selector permite elegir el dispositivo y de
 Máximo 5000 caracteres y 4096 filas, sin reintentos automáticos. Ante error o falta de confirmación se desconecta: comprobar papel antes de repetir para evitar duplicados parciales. Mantener abierta la página durante el trabajo. La familia tipográfica elegida depende del dispositivo, pero vista previa y envío usan el mismo raster. Emojis y glifos no disponibles pueden no reproducirse. La interfaz es adaptable a PC; Bluetooth Windows/Linux queda fuera de la validación v1.
 
 Las imágenes se desarrollan en `features/image-printing`; no se fusiona ni despliega automáticamente esta rama. Para pruebas aisladas puede usarse `TEST_BASE_URL` en Playwright; la prueba de contexto inseguro se enruta al mismo servicio aislado sin depender de producción.
+
+## Exploración QR retirada
+
+La app no incluye modo QR/Raw. La investigación, pruebas con teléfono y propuesta de visor independiente quedan en [el traspaso QR](docs/qr-exploration.md); no forman parte del alcance actual.
