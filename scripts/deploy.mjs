@@ -50,7 +50,8 @@ async function main(){
   if(version){
    const worker=get(`sw.js?v=${version.id}`);if(!worker.equals(read('sw.js')))throw new Error('HTTPS worker bytes mismatch');
    const assets=JSON.parse(worker.toString().match(/const ASSETS = (\[[^;]+\]);/)[1]);
-   for(const asset of assets.filter(p=>p!=='./')){
+   const fonts=JSON.parse(worker.toString().match(/const FONT_ASSETS = (\[[^;]+\]);/)?.[1]||'[]');
+   for(const asset of [...assets,...fonts].filter(p=>p!=='./')){
     if(!get(asset.slice(2)).equals(read(asset.slice(2).split('?')[0])))throw new Error('HTTPS resource bytes mismatch: '+asset);
    }
   }

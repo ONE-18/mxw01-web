@@ -51,10 +51,11 @@ test('all six local fonts really load offline and yield distinct styled rasters 
  const remote=[];page.on('request',r=>{if(!['127.0.0.1','mxw01.proxlocal.duckdns.org'].includes(new URL(r.url()).hostname))remote.push(r.url());});
  await page.goto('/');await page.evaluate(()=>navigator.serviceWorker.ready);
  await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
+ for(const family of ['"MX Inter"','"MX Lora"','"MX JetBrains Mono"','"MX Dancing Script"','"MX Anton"',...families]){await select(page,family);await expect(page.locator('#font-status')).toContainText('lista');}
  await context.setOffline(true);await page.reload();
  await page.getByLabel('Archivo TXT o Markdown').setInputFiles({name:'fonts.md',mimeType:'text/markdown',buffer:Buffer.from('# ***ÁÉÍÓÚ fj***\n## *jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj*\n- **Árbol** y *pingüino*\n1. WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW')});
  const rasters=[];
- for(const family of ['sans-serif','serif','monospace',...families]){
+ for(const family of ['sans-serif','serif','monospace','"MX Inter"','"MX Lora"','"MX JetBrains Mono"','"MX Dancing Script"','"MX Anton"',...families]){
   await select(page,family);
   if(family.includes('MX')){
    await expect(page.locator('#font-status')).toContainText('lista');

@@ -1,6 +1,9 @@
 // Build replaces both declarations from the complete output graph.
 const CACHE = 'mxw01-shell-development';
 const ASSETS = [];
+const FONT_ASSETS = [];
+const FONT_CACHE = 'mxw01-fonts-v1';
+const fontURLs = new Set(FONT_ASSETS.map(path => new URL(path,self.registration.scope).href));
 const assetURLs = new Set(ASSETS.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {
@@ -88,6 +91,15 @@ self.addEventListener('fetch', event => {
     return;
   }
   if (request.method !== 'GET') return;
+  if(fontURLs.has(request.url)){
+    const response=caches.open(FONT_CACHE).then(async cache=>{
+      const hit=await cache.match(request);if(hit)return hit;
+      const fresh=await fetch(request);
+      if(fresh.ok&&fresh.type!=='opaque')await cache.put(request,fresh.clone());
+      return fresh;
+    });
+    event.respondWith(response);event.waitUntil(response.then(()=>{},()=>{}));return;
+  }
   // Solo la interfaz estática: nunca almacenar contenido, archivos ni peticiones ajenas.
   if (!assetURLs.has(request.url)) {
     // Exact old version only: never substitute new bytes for an old open tab.

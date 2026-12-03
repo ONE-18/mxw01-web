@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 
-for(const family of ['Lato','Merriweather','Roboto Mono','Oswald','Caveat','Pacifico'])test(`${family} sends exact loaded styled preview bytes with intensity and normal retraction`,async({page})=>{
+for(const family of ['Lato','Merriweather','Roboto Mono','Oswald','Caveat','Pacifico','Inter'])test(`${family} sends exact loaded styled preview bytes with intensity and normal retraction`,async({page})=>{
   const extension='md',source='# ***Árbol***\n**Café** y *pingüino ñ*\n- Pan';
   await page.addInitScript(()=>{
     const device=new EventTarget(),notify=new EventTarget();

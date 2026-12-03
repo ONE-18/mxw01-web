@@ -31,7 +31,28 @@ let fontLoading = false;
 let fontFailure = false;
 let activeFamily = 'sans-serif';
 let fontGeneration = 0;
-const fontFamilies = new Set([...$('font').options].map(option=>option.value));
+let fontCatalog=[];
+const genericFonts=[...$('font').options].slice(0,3).map(({value,textContent})=>({family:value,label:textContent,category:'Dispositivo'}));
+const fontFamilies = new Set(genericFonts.map(f=>f.family));
+function filterFonts(){
+ const current=$('font').value||'sans-serif';
+ const search=$('font-search').value.trim().toLocaleLowerCase('es');
+ const category=$('font-category').value;
+ const matches=fontCatalog.filter(f=>(!category||f.category===category)&&`${f.label} ${f.category}`.toLocaleLowerCase('es').includes(search));
+ const all=[...genericFonts,...fontCatalog];
+ const visible=all.filter(f=>f.family===current||(!search&&!category?true:matches.includes(f)));
+ $('font').replaceChildren(...visible.map(f=>new Option(f.label,f.family,false,f.family===current)));
+ $('font-count').textContent=`${matches.length} de ${fontCatalog.length} familias Fontsource · 3 del dispositivo. La selección actual se conserva.`;
+}
+$('font-search').addEventListener('input',filterFonts);
+$('font-category').addEventListener('change',filterFonts);
+$('font').disabled=true;
+const catalogReady=fetch('./font-catalog.json').then(r=>{if(!r.ok)throw new Error('Catálogo no disponible');return r.json();}).then(data=>{
+ fontCatalog=data;
+ for(const f of data)fontFamilies.add(f.family);
+ for(const category of new Set(data.map(f=>f.category)))$('font-category').add(new Option(category,category));
+ filterFonts();updateControls();
+}).catch(()=>{$('font-count').textContent='Catálogo no disponible. Las 3 fuentes del dispositivo siguen disponibles.';updateControls();});
 async function selectFont() {
   const generation = ++fontGeneration;
   const family = $('font').value;
@@ -49,6 +70,15 @@ async function selectFont() {
   try {
     await Promise.race([
       (async()=>{
+        const selected=fontCatalog.find(f=>f.family===family);
+        if(!navigator.onLine){
+          for(const face of selected.faces)if(!await caches.match(new URL(face.url,location.href).href))throw new Error('Fuente no descargada');
+        }
+        // Let the demand-only worker own the first download, including a quick first selection.
+        if(navigator.serviceWorker&&!navigator.serviceWorker.controller){
+          await navigator.serviceWorker.ready;
+          if(!navigator.serviceWorker.controller)await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
+        }
         for (const style of ['', 'bold ', 'italic ', 'bold italic ']) {
           const faces = await document.fonts.load(`${style}24px ${family}`, 'Árbol pingüino ñ');
           if (generation !== fontGeneration) return;
@@ -59,11 +89,12 @@ async function selectFont() {
     ]);
     if (generation !== fontGeneration) return;
     activeFamily = family;
-    $('font-status').textContent = `${family.replaceAll('"','').replace('MX ','')} lista · fuente local.`;
+    const selected=fontCatalog.find(f=>f.family===family);
+    $('font-status').textContent = `${family.replaceAll('"','').replace('MX ','')} lista · Fontsource local, disponible sin conexión mientras el navegador conserve la caché. ${selected?.synthetic||'Negrita y cursiva diseñadas.'}`;
   } catch {
     if (generation !== fontGeneration) return;
     fontFailure = true;
-    $('font-status').textContent = 'No se pudo cargar la tipografía. Elige otra fuente o vuelve a seleccionarla; no se imprimirá una sustitución.';
+    $('font-status').textContent = 'No se pudo cargar la tipografía. Si estás sin conexión, selecciona una fuente ya utilizada o del dispositivo. Elige otra fuente o vuelve a seleccionarla; no se imprimirá una sustitución.';
   } finally {
     clearTimeout(timer);
     if (generation === fontGeneration) { fontLoading = false; render(); }
@@ -104,6 +135,7 @@ function message(content, error = false) {
 function updateControls() {
   const busy=uiBusy||updateLock||fontLoading;
   $('font').disabled=uiBusy||updateLock||imageLoading;
+  for(const id of ['font-search','font-category'])$(id).disabled=uiBusy||updateLock||imageLoading;
   $('apply-update').disabled=busy||imageLoading||printer.busy||printer.connecting;
   $('connect').disabled = !supported || busy;
   $('connect').textContent = printer.connected ? 'Desconectar' : 'Conectar impresora';
