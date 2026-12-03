@@ -34,6 +34,9 @@ test('shared PNG selects image mode and renders locally', async ({ page }) => {
   await expect(page.locator('#content')).toHaveValue('image');
   await expect(page.locator('#image-editor')).toBeVisible();
   await expect(page.getByRole('checkbox',{name:'Invertir colores',exact:true})).not.toBeChecked();
+  await expect(page.locator('#image-levels')).not.toBeChecked();
+  await expect(page.locator('#white-point')).toHaveValue('255');
+  await expect(page.locator('#black-point')).toHaveValue('0');
   await expect(page.getByLabel('Rotación de imagen')).toHaveValue('0');
   await expect(page.getByLabel('Reflejo de imagen')).toHaveValue('none');
   await expect(page.locator('#image-status')).toContainText('shared.png');

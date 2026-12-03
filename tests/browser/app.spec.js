@@ -127,6 +127,7 @@ test('intensity locks during image decoding and preserves its selection', async 
   });
   await page.getByLabel('Imagen PNG o JPEG').setInputFiles({name:'load.png',mimeType:'image/png',buffer:Buffer.from(bytes)});
   await expect(intensity).toBeDisabled();
+  for (const id of ['image-levels','white-point','black-point','reset-levels']) await expect(page.locator('#'+id)).toBeDisabled();
   await expect(page.locator('#image-status')).toHaveText('Preparando imagen…');
   await expect.poll(()=>page.evaluate(()=>typeof window.releaseImageDecode)).toBe('function');
   await page.evaluate(()=>window.releaseImageDecode());
@@ -250,7 +251,7 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
   expect(await page.evaluate(()=>window.intensityCommands)).toEqual(Array.from({length:2},()=>[34,33,162,0,1,0,16,112,255]));
   const imageBytes = await page.evaluate(() => {
     const c=document.createElement('canvas'); c.width=384; c.height=24;
-    const ctx=c.getContext('2d'); ctx.fillStyle='white'; ctx.fillRect(0,0,384,24); ctx.fillStyle='black'; ctx.fillRect(0,0,100,24);
+    const ctx=c.getContext('2d'); ctx.fillStyle='#e6e6e6'; ctx.fillRect(0,0,384,24); ctx.fillStyle='#969696'; ctx.fillRect(0,0,100,24);
     return Array.from(Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]),x=>x.charCodeAt(0)));
   });
   // Un borrador Markdown inválido no debe bloquear una imagen independiente.
@@ -259,6 +260,11 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
   await page.getByLabel('Contenido a imprimir').selectOption('image');
   await page.getByLabel('Imagen PNG o JPEG').setInputFiles({name:'print.png',mimeType:'image/png',buffer:Buffer.from(imageBytes)});
   await expect(page.getByRole('button',{name:'Imprimir imagen',exact:true})).toBeEnabled();
+  await page.getByRole('checkbox',{name:'Ajustar niveles de imagen',exact:true}).check();
+  await page.getByLabel('Limpiar fondo').fill('220');
+  await page.getByLabel('Oscurecer figura').fill('120');
+  await page.getByLabel('Rotación de imagen').selectOption('180');
+  await page.getByLabel('Reflejo de imagen').selectOption('horizontal');
   const previewBytes=()=>page.locator('#preview').evaluate(c=>{
     const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
     const bytes=new Uint8Array(c.height*48);
@@ -280,6 +286,7 @@ test('secure browser can connect, lock duplicate submissions and report acknowle
     await page.evaluate(()=>{window.printBytes=[];});
     await page.getByRole('button',{name:'Imprimir imagen',exact:true}).click();
     await expect(intensity).toBeDisabled();
+    for (const id of ['image-levels','white-point','black-point','reset-levels']) await expect(page.locator('#'+id)).toBeDisabled();
     await expect(page.getByLabel('Contenido a imprimir')).toBeDisabled();
     await expect(page.getByRole('checkbox',{name:'Invertir colores',exact:true})).toBeDisabled();
     await expect(page.locator('#message')).toContainText('confirmado por la impresora');
