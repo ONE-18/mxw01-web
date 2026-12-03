@@ -1,0 +1,124 @@
+[
+  {
+    "family": "lato",
+    "package": "@fontsource/lato",
+    "version": "5.3.0",
+    "source": "https://registry.npmjs.org/@fontsource/lato/-/lato-5.3.0.tgz",
+    "license": "OFL-1.1",
+    "files": [
+      {
+        "name": "lato-latin-400-normal.woff2",
+        "sha256": "918b7dc3e2e2d015c16ce08b57bcb64d2253bafc1707658f361e72865498e537"
+      },
+      {
+        "name": "lato-latin-400-italic.woff2",
+        "sha256": "bca1d88ada544d9c80872d4da27133fab6d347361fa26e932b47ec9559088fd0"
+      },
+      {
+        "name": "lato-latin-700-normal.woff2",
+        "sha256": "c447dd7677b419db7b21dbdfc6277c7816a913ffda76fd2e52702df538de0e49"
+      },
+      {
+        "name": "lato-latin-700-italic.woff2",
+        "sha256": "6c84348296ebe2e2a0830c3962eb02156419d9bc76371c2eadaf7329d827d550"
+      }
+    ]
+  },
+  {
+    "family": "merriweather",
+    "package": "@fontsource/merriweather",
+    "version": "5.3.0",
+    "source": "https://registry.npmjs.org/@fontsource/merriweather/-/merriweather-5.3.0.tgz",
+    "license": "OFL-1.1",
+    "files": [
+      {
+        "name": "merriweather-latin-400-normal.woff2",
+        "sha256": "66f5bd22d738a801a9e58d71920559743b0baaced04be299e3c4feca3dce3556"
+      },
+      {
+        "name": "merriweather-latin-400-italic.woff2",
+        "sha256": "051559ee0644cd647c8f654cffea1d1a5ce601e573af21d0984528563fb476f6"
+      },
+      {
+        "name": "merriweather-latin-700-normal.woff2",
+        "sha256": "4e1ab49396c02be0d9a2a25eed7bc73781c047d85fcb5dfc2889873eaf992b09"
+      },
+      {
+        "name": "merriweather-latin-700-italic.woff2",
+        "sha256": "e5adfc7eac419ec5624f00612ff7d27f0e5d4bfd898cddc88b610e9e533b641c"
+      }
+    ]
+  },
+  {
+    "family": "roboto-mono",
+    "package": "@fontsource/roboto-mono",
+    "version": "5.3.0",
+    "source": "https://registry.npmjs.org/@fontsource/roboto-mono/-/roboto-mono-5.3.0.tgz",
+    "license": "OFL-1.1",
+    "files": [
+      {
+        "name": "roboto-mono-latin-400-normal.woff2",
+        "sha256": "e03013e0baa5690a803c188da2214d920c3245b25ad78421ecc8ae86cd842ae9"
+      },
+      {
+        "name": "roboto-mono-latin-400-italic.woff2",
+        "sha256": "e4a744be99f104ecbd224af9a91da2a7cadd76e1b9cde550b26e341d2e465349"
+      },
+      {
+        "name": "roboto-mono-latin-700-normal.woff2",
+        "sha256": "283fbef73f42c21722c5a3efc7a44b0c38aac1ada665602b2144c13ed58c0e99"
+      },
+      {
+        "name": "roboto-mono-latin-700-italic.woff2",
+        "sha256": "21eb25612d5c76e78c41bacf87adf6dbb44f20e4ee7f75be6c260e512310c087"
+      }
+    ]
+  },
+  {
+    "family": "oswald",
+    "package": "@fontsource/oswald",
+    "version": "5.3.0",
+    "source": "https://registry.npmjs.org/@fontsource/oswald/-/oswald-5.3.0.tgz",
+    "license": "OFL-1.1",
+    "files": [
+      {
+        "name": "oswald-latin-400-normal.woff2",
+        "sha256": "e902b779e43944c300cf8ae5e4a1affa68cb8a823fd263dd2f479c4cdfbd213c"
+      },
+      {
+        "name": "oswald-latin-700-normal.woff2",
+        "sha256": "aae665c75af89ea7cb7d8ccc8b0911ea72267442ebcd84f6e3efa041ad3b3c16"
+      }
+    ]
+  },
+  {
+    "family": "caveat",
+    "package": "@fontsource/caveat",
+    "version": "5.3.0",
+    "source": "https://registry.npmjs.org/@fontsource/caveat/-/caveat-5.3.0.tgz",
+    "license": "OFL-1.1",
+    "files": [
+      {
+        "name": "caveat-latin-400-normal.woff2",
+        "sha256": "d0b7b931b8980049327e8f8f9ac264617c8200b8422d62e886473d3d9527bad3"
+      },
+      {
+        "name": "caveat-latin-700-normal.woff2",
+        "sha256": "15f9638095ad5ec9816f93d66805ca1a87e71dc5a76b596bfce1c78d4704c405"
+      }
+    ]
+  },
+  {
+    "family": "pacifico",
+    "package": "@fontsource/pacifico",
+    "version": "5.3.0",
+    "source": "https://registry.npmjs.org/@fontsource/pacifico/-/pacifico-5.3.0.tgz",
+    "license": "OFL-1.1",
+    "files": [
+      {
+        "name": "pacifico-latin-400-normal.woff2",
+        "sha256": "99ec044ad9040a708e38f90ebd5984ca03fc46afeee26d5c77c4769c66ed89e2"
+      }
+    ]
+  }
+]

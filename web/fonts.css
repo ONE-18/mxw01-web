@@ -1,0 +1,17 @@
+@font-face {font-family:"MX Lato";font-style:normal;font-weight:400;font-display:block;src:url("./fonts/lato-latin-400-normal.woff2") format("woff2");}
+@font-face {font-family:"MX Lato";font-style:italic;font-weight:400;font-display:block;src:url("./fonts/lato-latin-400-italic.woff2") format("woff2");}
+@font-face {font-family:"MX Lato";font-style:normal;font-weight:700;font-display:block;src:url("./fonts/lato-latin-700-normal.woff2") format("woff2");}
+@font-face {font-family:"MX Lato";font-style:italic;font-weight:700;font-display:block;src:url("./fonts/lato-latin-700-italic.woff2") format("woff2");}
+@font-face {font-family:"MX Merriweather";font-style:normal;font-weight:400;font-display:block;src:url("./fonts/merriweather-latin-400-normal.woff2") format("woff2");}
+@font-face {font-family:"MX Merriweather";font-style:italic;font-weight:400;font-display:block;src:url("./fonts/merriweather-latin-400-italic.woff2") format("woff2");}
+@font-face {font-family:"MX Merriweather";font-style:normal;font-weight:700;font-display:block;src:url("./fonts/merriweather-latin-700-normal.woff2") format("woff2");}
+@font-face {font-family:"MX Merriweather";font-style:italic;font-weight:700;font-display:block;src:url("./fonts/merriweather-latin-700-italic.woff2") format("woff2");}
+@font-face {font-family:"MX Roboto Mono";font-style:normal;font-weight:400;font-display:block;src:url("./fonts/roboto-mono-latin-400-normal.woff2") format("woff2");}
+@font-face {font-family:"MX Roboto Mono";font-style:italic;font-weight:400;font-display:block;src:url("./fonts/roboto-mono-latin-400-italic.woff2") format("woff2");}
+@font-face {font-family:"MX Roboto Mono";font-style:normal;font-weight:700;font-display:block;src:url("./fonts/roboto-mono-latin-700-normal.woff2") format("woff2");}
+@font-face {font-family:"MX Roboto Mono";font-style:italic;font-weight:700;font-display:block;src:url("./fonts/roboto-mono-latin-700-italic.woff2") format("woff2");}
+@font-face {font-family:"MX Oswald";font-style:normal;font-weight:400;font-display:block;src:url("./fonts/oswald-latin-400-normal.woff2") format("woff2");}
+@font-face {font-family:"MX Oswald";font-style:normal;font-weight:700;font-display:block;src:url("./fonts/oswald-latin-700-normal.woff2") format("woff2");}
+@font-face {font-family:"MX Caveat";font-style:normal;font-weight:400;font-display:block;src:url("./fonts/caveat-latin-400-normal.woff2") format("woff2");}
+@font-face {font-family:"MX Caveat";font-style:normal;font-weight:700;font-display:block;src:url("./fonts/caveat-latin-700-normal.woff2") format("woff2");}
+@font-face {font-family:"MX Pacifico";font-style:normal;font-weight:400;font-display:block;src:url("./fonts/pacifico-latin-400-normal.woff2") format("woff2");}

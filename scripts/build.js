@@ -14,9 +14,9 @@ await rm('dist',{recursive:true,force:true});await mkdir('dist',{recursive:true}
 await build({entryPoints:['web/app.js'],outfile:'dist/app.js',bundle:true,format:'esm',target:['chrome109'],minify:true,loader:{'.png':'dataurl','.svg':'dataurl'},legalComments:'linked',external:['./protocol.js','./rich-layout.js','./printer.js','./image.js','./rich-layout.js?*','./printer.js?*','./image.js?*']});
 await Promise.all(['editor.js','rich-text.js','print-model.js'].map(name=>rm(`dist/${name}`)));
 for(const file of await files('dist')){
- if(!/\.(js|html|webmanifest)$/.test(file)||file==='dist/sw.js')continue;
+ if(!/\.(js|css|html|webmanifest)$/.test(file)||file==='dist/sw.js')continue;
  let source=await readFile(file,'utf8');
- source=source.replace(/(["'])([^"'\s]+\.(?:js|css|png|webmanifest))(?:\?[^"'\s]*)?\1/g,(all,q,path)=>/^(?:https?:|data:)/.test(path)?all:`${q}${path}?v=${id}${q}`);
+ source=source.replace(/(["'])([^"'\s]+\.(?:js|css|png|webmanifest|woff2))(?:\?[^"'\s]*)?\1/g,(all,q,path)=>/^(?:https?:|data:)/.test(path)?all:`${q}${path}?v=${id}${q}`);
  if(file==='dist/pwa.js')source=`const BUILD_INFO=${JSON.stringify({...metadata,id,worker:version.worker})};\n`+source;
  if(file==='dist/index.html')source=source.replace('V1 · PERSONAL',`${metadata.branch} · ${metadata.commit.slice(0,8)} · ${metadata.dirty===true?'modificado':metadata.dirty===false?'limpio':'estado desconocido'}`.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'));
  await writeFile(file,source);
