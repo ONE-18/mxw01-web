@@ -8,7 +8,7 @@ import { imageSize, monochrome, loadImage, luminanceHistogram } from './image.js
 
 const $ = id => document.getElementById(id);
 const text = $('text'), canvas = $('preview');
-watchPreviewRuler(canvas,$('preview-ruler'));
+watchPreviewRuler(canvas,$('preview-ruler'),$('preview-top-margin'));
 $('intensity').min = MIN_PRINT_INTENSITY;
 $('intensity').max = MAX_PRINT_INTENSITY;
 $('intensity').value = DEFAULT_PRINT_INTENSITY;

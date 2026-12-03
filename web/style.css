@@ -21,3 +21,5 @@
 #preview-ruler line{stroke:currentColor;stroke-width:1;shape-rendering:crispEdges}
 #preview-ruler text{fill:currentColor;font:10px system-ui,sans-serif}
 .ruler-unit{position:absolute;top:-18px;left:19px;font-size:10px}.ruler-hint{margin-top:10px}
+
+.preview-top-margin{height:0;background:#fff}
