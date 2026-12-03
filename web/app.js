@@ -27,12 +27,85 @@ let uiBusy = false;
 let renderError = false;
 let selectedImage = null;
 let imageLoading = false;
+let fontLoading = false;
+let fontFailure = false;
+let activeFamily = 'sans-serif';
+let fontGeneration = 0;
+let fontCatalog=[];
+const genericFonts=[...$('font').options].slice(0,3).map(({value,textContent})=>({family:value,label:textContent,category:'Dispositivo'}));
+const fontFamilies = new Set(genericFonts.map(f=>f.family));
+function filterFonts(){
+ const current=$('font').value||'sans-serif';
+ const search=$('font-search').value.trim().toLocaleLowerCase('es');
+ const category=$('font-category').value;
+ const matches=fontCatalog.filter(f=>(!category||f.category===category)&&`${f.label} ${f.category}`.toLocaleLowerCase('es').includes(search));
+ const all=[...genericFonts,...fontCatalog];
+ const visible=all.filter(f=>f.family===current||(!search&&!category?true:matches.includes(f)));
+ $('font').replaceChildren(...visible.map(f=>new Option(f.label,f.family,false,f.family===current)));
+ $('font-count').textContent=`${matches.length} de ${fontCatalog.length} familias Fontsource · 3 del dispositivo. La selección actual se conserva.`;
+}
+$('font-search').addEventListener('input',filterFonts);
+$('font-category').addEventListener('change',filterFonts);
+$('font').disabled=true;
+const catalogReady=fetch('./font-catalog.json').then(r=>{if(!r.ok)throw new Error('Catálogo no disponible');return r.json();}).then(data=>{
+ fontCatalog=data;
+ for(const f of data)fontFamilies.add(f.family);
+ for(const category of new Set(data.map(f=>f.category)))$('font-category').add(new Option(category,category));
+ filterFonts();updateControls();
+}).catch(()=>{$('font-count').textContent='Catálogo no disponible. Las 3 fuentes del dispositivo siguen disponibles.';updateControls();});
+async function selectFont() {
+  const generation = ++fontGeneration;
+  const family = $('font').value;
+  fontFailure = false;
+  if (!fontFamilies.has(family)) return;
+  if (!family.includes('MX ')) {
+    fontLoading = false; activeFamily = family;
+    $('font-status').textContent = 'Fuente del dispositivo.';
+    render(); return;
+  }
+  fontLoading = true;
+  $('font-status').textContent = 'Cargando tipografía local…';
+  updateControls();
+  let timer;
+  try {
+    await Promise.race([
+      (async()=>{
+        const selected=fontCatalog.find(f=>f.family===family);
+        if(!navigator.onLine){
+          for(const face of selected.faces)if(!await caches.match(new URL(face.url,location.href).href))throw new Error('Fuente no descargada');
+        }
+        // Let the demand-only worker own the first download, including a quick first selection.
+        if(navigator.serviceWorker&&!navigator.serviceWorker.controller){
+          await navigator.serviceWorker.ready;
+          if(!navigator.serviceWorker.controller)await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
+        }
+        for (const style of ['', 'bold ', 'italic ', 'bold italic ']) {
+          const faces = await document.fonts.load(`${style}24px ${family}`, 'Árbol pingüino ñ');
+          if (generation !== fontGeneration) return;
+          if (!faces.length || !document.fonts.check(`${style}24px ${family}`, 'Árbol pingüino ñ')) throw new Error('Fuente no disponible');
+        }
+      })(),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Tiempo de carga agotado')),12000);})
+    ]);
+    if (generation !== fontGeneration) return;
+    activeFamily = family;
+    const selected=fontCatalog.find(f=>f.family===family);
+    $('font-status').textContent = `${family.replaceAll('"','').replace('MX ','')} lista · Fontsource local, disponible sin conexión mientras el navegador conserve la caché. ${selected?.synthetic||'Negrita y cursiva diseñadas.'}`;
+  } catch {
+    if (generation !== fontGeneration) return;
+    fontFailure = true;
+    $('font-status').textContent = 'No se pudo cargar la tipografía. Si estás sin conexión, selecciona una fuente ya utilizada o del dispositivo. Elige otra fuente o vuelve a seleccionarla; no se imprimirá una sustitución.';
+  } finally {
+    clearTimeout(timer);
+    if (generation === fontGeneration) { fontLoading = false; render(); }
+  }
+}
 let updateLock = false;
 let updateLease;
 window.addEventListener('mxw01-update-guard',event=>{
   const request=event.detail;
   if(request.action==='release'){updateLock=false;clearTimeout(updateLease);updateControls();return;}
-  request.busy=uiBusy||imageLoading||printer.busy||printer.connecting;
+  request.busy=uiBusy||imageLoading||fontLoading||printer.busy||printer.connecting;
   request.dirty=draftChanged();
   if(request.action==='prepare'&&!request.busy){
     updateLock=true;updateControls();
@@ -60,13 +133,15 @@ function message(content, error = false) {
 }
 
 function updateControls() {
-  const busy=uiBusy||updateLock;
+  const busy=uiBusy||updateLock||fontLoading;
+  $('font').disabled=uiBusy||updateLock||imageLoading;
+  for(const id of ['font-search','font-category'])$(id).disabled=uiBusy||updateLock||imageLoading;
   $('apply-update').disabled=busy||imageLoading||printer.busy||printer.connecting;
   $('connect').disabled = !supported || busy;
   $('connect').textContent = printer.connected ? 'Desconectar' : 'Conectar impresora';
   const imageMode = $('content').value === 'image';
   $('print').textContent = imageMode ? 'Imprimir imagen' : 'Imprimir texto';
-  $('print').disabled = busy || imageLoading || !printer.connected || !raster || (!imageMode && editor.empty) || renderError || (!imageMode && editor.invalid);
+  $('print').disabled = busy || imageLoading || !printer.connected || !raster || (!imageMode && editor.empty) || renderError || (!imageMode && (editor.invalid || fontFailure));
   const distance = Number($('distance').value);
   const validDistance = Number.isInteger(distance) && distance >= 1 && distance <= 30;
   for (const id of ['feed','retract']) $(id).disabled = busy || !printer.connected || !validDistance;
@@ -115,13 +190,14 @@ function render() {
     updateControls();
     return;
   }
+  if(fontLoading || fontFailure){updateControls();return;}
   if(editor.invalid){raster=null;renderError=true;canvas.height=90;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,WIDTH,90);$('dimensions').textContent='Corrige el formato Markdown antes de imprimir.';$('count').textContent=`${editor.length} / 5000`;updateControls();return;}
   const size = Number($('size').value);
   let ctx = canvas.getContext('2d', {willReadFrequently:true});
   let layout;
   $('count').textContent = `${editor.length} / 5000`;
   try {
-    layout = layoutRichText(editor.blocks, {size, family:$('font').value, width:WIDTH,
+    layout = layoutRichText(editor.blocks, {size, family:activeFamily, width:WIDTH,
       measure(value,font) {ctx.font=font;return ctx.measureText(value);}});
   } catch(error) {
     raster = null; renderError = true; canvas.height=90;
@@ -148,7 +224,7 @@ function render() {
 }
 
 $('connect').addEventListener('click', async () => {
-  if (uiBusy || updateLock) return;
+  if (uiBusy || updateLock || fontLoading) return;
   if (printer.connected) { printer.disconnect(); message('Impresora desconectada.'); return; }
   uiBusy = true; updateControls();
   let testing = false;
@@ -164,7 +240,7 @@ $('connect').addEventListener('click', async () => {
 });
 
 async function send() {
-  if (uiBusy || updateLock || imageLoading || !printer.connected || !raster || renderError || ($('content').value === 'text' && (editor.empty || editor.invalid))) return;
+  if (uiBusy || updateLock || fontLoading || imageLoading || !printer.connected || !raster || renderError || ($('content').value === 'text' && (editor.empty || editor.invalid || fontFailure))) return;
   const intensity = Number($('intensity').value);
   uiBusy = true; updateControls();
   $('progress').hidden = false; $('progress').value = 0;
@@ -185,7 +261,7 @@ async function send() {
 
 $('print').addEventListener('click', () => send());
 async function move(direction) {
-  if (uiBusy || updateLock || !printer.connected) return;
+  if (uiBusy || updateLock || fontLoading || !printer.connected) return;
   const distance = Number($('distance').value);
   if (!Number.isInteger(distance) || distance < 1 || distance > 30) {
     message('Escoge una distancia entera entre 1 y 30 mm.',true);
@@ -222,7 +298,7 @@ async function selectImage(file) {
 }
 $('image-file').addEventListener('change', () => selectImage($('image-file').files[0]));
 async function selectDocument(file) {
-  if (!file || uiBusy || updateLock || imageLoading || printer.busy || printer.connecting) return;
+  if (!file || uiBusy || updateLock || fontLoading || imageLoading || printer.busy || printer.connecting) return;
   uiBusy = true; updateControls();
   $('document-status').textContent = 'Leyendo archivo…';
   try {
@@ -243,7 +319,8 @@ $('document-file').addEventListener('change', () => {
   $('document-file').value = '';
   void selectDocument(file);
 });
-for (const id of ['size','align','font']) $(id).addEventListener('change', render);
+$('font').addEventListener('change', () => void selectFont());
+for (const id of ['size','align']) $(id).addEventListener('change', render);
 window.addEventListener('beforeunload', event => {
   if (uiBusy) { event.preventDefault(); event.returnValue = ''; }
 });

@@ -10,6 +10,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="fonts.css">
   <script type="module" src="app.js"></script>
   <script type="module" src="pwa.js"></script>
 </head>
@@ -33,9 +34,11 @@
 
 Haz espacio para lo importante.</textarea>
           <p id="editor-status" role="status"></p><div class="editor-meta"><span>Los saltos de línea se conservan</span><span id="count">0 / 5000</span></div>
-          <label for="font">Tipografía de la nota</label><select id="font"><option value="sans-serif">Sans · sin remates</option><option value="serif">Serif · con remates</option><option value="monospace">Mono · ancho fijo</option></select>
+          <label for="font-search">Buscar tipografía</label><input id="font-search" type="search" placeholder="Nombre o estilo" aria-describedby="font-count"><label for="font-category">Categoría de tipografía</label><select id="font-category"><option value="">Todas las categorías</option></select><p id="font-count" role="status">Preparando catálogo Fontsource…</p>
+          <label for="font">Tipografía de la nota</label><select id="font" aria-describedby="font-hint font-status"><option value="sans-serif">Sans · sin remates</option><option value="serif">Serif · con remates</option><option value="monospace">Mono · ancho fijo</option></select>
+          <p id="font-status" role="status" aria-live="polite"></p>
           <div class="controls"><div><label for="size">Tamaño de letra</label><select id="size"><option value="20">Pequeña · 20 px</option><option value="24" selected>Mediana · 24 px</option><option value="32">Grande · 32 px</option></select></div><div><label for="align">Alineación</label><select id="align"><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option></select></div></div>
-          <p class="hint">Una sola familia para toda la nota; las fuentes dependen del dispositivo y funcionan sin red. Visual: negrita, cursiva, dos títulos y listas planas. TOAST UI Editor con su interfaz nativa. Markdown: #, ##, **negrita**, *cursiva*, - y 1. Las listas anidadas se rechazan sin perder la fuente. El HTML, enlaces e imágenes en Markdown se rechazan con aviso y conservan la fuente; no se cargan. El resultado se convierte a blanco y negro antes del envío. Los emojis pueden no reproducirse correctamente.</p>
+          <p class="hint"><span id="font-hint">Una familia para toda la nota. 30 familias Fontsource servidas desde este sitio: solo se descargan al seleccionarlas, nunca al abrir el catálogo. Las utilizadas quedan disponibles sin conexión mientras el navegador conserve su caché; las no utilizadas necesitan conexión. Sans, Serif y Mono dependen del dispositivo. Los estilos sintetizados se indican al seleccionar cada familia. Las manuscritas pueden perder legibilidad a tamaño pequeño. Se aplican a la vista previa y al papel, no a la tipografía del editor.</span> Visual: negrita, cursiva, dos títulos y listas planas. TOAST UI Editor con su interfaz nativa. Markdown: #, ##, **negrita**, *cursiva*, - y 1. Las listas anidadas se rechazan sin perder la fuente. El HTML, enlaces e imágenes en Markdown se rechazan con aviso y conservan la fuente; no se cargan. El resultado se convierte a blanco y negro antes del envío. Los emojis pueden no reproducirse correctamente.</p>
           </div>
           <div id="image-editor" hidden><label for="image-file">Imagen PNG o JPEG</label><input id="image-file" type="file" accept="image/png,image/jpeg"><p id="image-status" role="status"></p>
             <div class="controls"><div><label for="rotation">Rotación de imagen</label><select id="rotation"><option value="0">Sin rotación</option><option value="90">90° a la derecha</option><option value="180">180°</option><option value="270">90° a la izquierda</option></select></div><div><label for="mirror">Reflejo de imagen</label><select id="mirror"><option value="none">Sin reflejo</option><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option><option value="both">Ambos ejes</option></select></div></div>
