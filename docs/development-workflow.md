@@ -9,7 +9,15 @@ npm run deploy
 npm run deploy -- --rollback
 ```
 
-Requiere Docker/Compose, curl, Git y flock. El coordinador funciona con Node 18 del host; las pruebas y el build usan **Node 22.22.0** en Docker, nunca el Node del host. Instala dependencias con el lockfile y ejecuta todos los tests Node, construye una imagen etiquetada sin reutilizar `latest`, abre un contenedor candidato en un puerto loopback efímero, ejecuta Chromium/Playwright completo y solo después sustituye el servicio Compose. Conserva los puertos, healthcheck, usuario no privilegiado, filesystem read-only, tmpfs y restricciones de seguridad. El bloqueo `.git/mxw01-deploy.lock` impide publicaciones simultáneas.
+Requiere Docker/Compose, curl, Git y flock. **`npm run deploy` no ejecuta baterías de pruebas Node ni Chromium por defecto.** El coordinador funciona con Node 18 del host y el build usa **Node 22.22.0** en Docker. Construye una imagen etiquetada sin reutilizar `latest`, con dependencias del lockfile, abre un candidato endurecido en un puerto loopback efímero para leer su versión y sustituye el servicio Compose. Conserva puertos, healthcheck, usuario no privilegiado, filesystem read-only, tmpfs y restricciones de seguridad. El bloqueo `.git/mxw01-deploy.lock` impide publicaciones simultáneas.
+
+Las pruebas concretas del código modificado se ejecutan por separado cuando corresponda, sin repetirlas automáticamente al publicar. Las suites completas siguen disponibles **solo bajo petición explícita**, nunca como paso obligatorio ni automático de cada cambio o PR:
+
+```sh
+npm run deploy -- --full-tests
+```
+
+Ese modo opcional instala las dependencias de pruebas en el repositorio mediante Node 22 en Docker, ejecuta la suite Node y Chromium/Playwright completo sobre el candidato antes de publicar. No se ha eliminado ningún test. El rollback conserva su comando anterior y no ejecuta baterías.
 
 Antes de construir captura el ID exacto de la imagen en ejecución. Tras publicar espera salud (máximo 90 s), comprueba el ID de imagen y compara por HTTPS **los bytes de HTML, worker, cada recurso precacheado y cada WOFF2 de la lista bajo demanda** con la imagen, además de `version.json`. Si falla después de cambiar el servicio, restaura la imagen anterior sin reconstruir y verifica su ID y recursos. Un fallo de restauración se informa como `ROLLBACK FAILED`, no como éxito. Para una versión antigua sin metadata solo puede cotejar el HTML exacto además del ID. Nunca se eliminan imágenes automáticamente: conserva como mínimo la actual y la anterior.
 

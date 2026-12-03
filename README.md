@@ -2,7 +2,7 @@
 
 ## Flujo vigente de desarrollo y publicación
 
-`npm run deploy` ejecuta pruebas Node 22 → build → Chromium aislado → despliegue → comparación exacta por HTTPS, con rollback a la imagen anterior ante fallo. `npm run deploy -- --rollback` restaura la publicación previa. Versiones de recursos y precache automáticos; rama/commit/estado visibles; actualización PWA explícita y protegida entre ventanas. Uso, requisitos, límites y migración inicial: [publicación y versiones](docs/development-workflow.md).
+`npm run deploy` ejecuta build → despliegue → comparación exacta por HTTPS, con rollback a la imagen anterior ante fallo, **sin baterías de pruebas automáticas**. Solo si se solicita expresamente, `npm run deploy -- --full-tests` añade las suites Node 22 y Chromium aislado. `npm run deploy -- --rollback` restaura la publicación previa. Versiones de recursos y precache automáticos; rama/commit/estado visibles; actualización PWA explícita y protegida entre ventanas. Uso, requisitos, límites y migración inicial: [publicación y versiones](docs/development-workflow.md).
 
 Las secciones de verificación de funcionalidades siguientes conservan evidencia histórica; sus versiones manuales, estados «sin commit» y comandos de publicación directa no describen el flujo vigente. No incrementar versiones a mano ni desplegar saltándose el script.
 

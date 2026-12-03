@@ -13,7 +13,12 @@ export async function publish({image,previous,buildId,apply,verify}){
  }
 }
 
+export function deploymentOptions(args) {
+ return {fullTests:args.includes('--full-tests'),rollback:args.includes('--rollback')};
+}
+
 async function main(){
+ const options=deploymentOptions(process.argv.slice(2));
  const run=(cmd,args,options={})=>execFileSync(cmd,args,{stdio:'inherit',...options});
  const output=(cmd,args)=>run(cmd,args,{stdio:['ignore','pipe','inherit'],encoding:'utf8'}).trim();
  const project=process.env.DEPLOY_PROJECT||'mxw01-web';
@@ -57,7 +62,7 @@ async function main(){
   }
   console.log(`VERIFIED ${url} image=${expected} build=${version?.id||'legacy (exact HTML)'}`);
  };
- if(process.argv.includes('--rollback')){
+ if(options.rollback){
   const state=JSON.parse(readFileSync(stateFile));
   if(!state.previous)throw new Error('No saved previous image');
   await publish({image:state.previous,previous,apply,verify});
@@ -68,7 +73,8 @@ async function main(){
  if(dirty!=='false')throw new Error('Commit or preserve pending changes before deployment; clean metadata required');
  const uid=output('id',['-u']),gid=output('id',['-g']);
  const volume=`${process.cwd()}:/work`;
- run('docker',['run','--rm','--user',`${uid}:${gid}`,'-e','HOME=/tmp','-v',volume,'-w','/work','node:22.22.0-alpine','sh','-c','npm ci --ignore-scripts && npm test']);
+ console.log(options.fullTests ? 'CHECKS full test suites explicitly requested' : 'CHECKS no automatic test suites; build, health, HTTPS verification and rollback remain enabled');
+ if(options.fullTests)run('docker',['run','--rm','--user',`${uid}:${gid}`,'-e','HOME=/tmp','-v',volume,'-w','/work','node:22.22.0-alpine','sh','-c','npm ci --ignore-scripts && npm test']);
  const image=`mxw01-web:${commit.slice(0,12)}-${Date.now()}`;
  run('docker',['build','--build-arg',`BUILD_BRANCH=${branch}`,'--build-arg',`BUILD_COMMIT=${commit}`,'--build-arg',`BUILD_DIRTY=${dirty}`,'-t',image,'.']);
  const testName=`${project}-candidate-${process.pid}`;
@@ -77,7 +83,7 @@ async function main(){
   run('docker',['run','-d','--name',testName,'--read-only','--tmpfs','/tmp:rw,noexec,nosuid,size=16m','--cap-drop','ALL','--security-opt','no-new-privileges:true','-p','127.0.0.1::8080',image]);
   const port=output('docker',['port',testName,'8080/tcp']).split(':').at(-1);
   buildId=JSON.parse(output('docker',['exec',testName,'cat','/usr/share/nginx/html/version.json'])).id;
-  run('docker',['run','--rm','--ipc=host','--network','host','--user',`${uid}:${gid}`,'-e','HOME=/tmp','-e',`TEST_BASE_URL=http://127.0.0.1:${port}`,'-v',volume,'-w','/work','mcr.microsoft.com/playwright:v1.58.2-noble','npm','run','test:browser','--','--output=/tmp/mxw01-browser-results']);
+  if(options.fullTests)run('docker',['run','--rm','--ipc=host','--network','host','--user',`${uid}:${gid}`,'-e','HOME=/tmp','-e',`TEST_BASE_URL=http://127.0.0.1:${port}`,'-v',volume,'-w','/work','mcr.microsoft.com/playwright:v1.58.2-noble','npm','run','test:browser','--','--output=/tmp/mxw01-browser-results']);
  }finally{run('docker',['rm','-f',testName]);}
  if(output('git',['rev-parse','HEAD'])!==commit||String(Boolean(output('git',['status','--porcelain'])))!==dirty)throw new Error('Working tree changed during verification; refusing publication');
  writeFileSync(stateFile,JSON.stringify({previous,current:image,buildId},null,2));
