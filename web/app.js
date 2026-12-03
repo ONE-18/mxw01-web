@@ -1,3 +1,4 @@
+import { watchPreviewRuler } from './preview-ruler.js';
 import { WIDTH, ROW_BYTES } from './protocol.js';
 import { layoutRichText, drawRichText } from './rich-layout.js';
 import { createEditor } from './editor.js';
@@ -7,6 +8,7 @@ import { imageSize, monochrome, loadImage, luminanceHistogram } from './image.js
 
 const $ = id => document.getElementById(id);
 const text = $('text'), canvas = $('preview');
+watchPreviewRuler(canvas,$('preview-ruler'));
 $('intensity').min = MIN_PRINT_INTENSITY;
 $('intensity').max = MAX_PRINT_INTENSITY;
 $('intensity').value = DEFAULT_PRINT_INTENSITY;

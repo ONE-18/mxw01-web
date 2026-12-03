@@ -93,6 +93,12 @@ La línea naranja continua representa el umbral; con niveles activos se lleva a 
 
 Es únicamente informativo: no admite clics, arrastre ni foco de teclado, no cambia los controles ni los píxeles de impresión. Se oculta sin imagen válida o en modo texto. Los 48 rasters sintéticos de referencia conservados en `tests/fixtures/histogram-rasters.json` comprueban identidad con la versión anterior en los tres modos, con/sin niveles, inversión y umbrales extremos. La simulación BLE sigue comprobando los bytes enviados contra la vista previa; no acredita impresión física.
 
+## Regla de la vista previa
+
+La vista previa de texto e imagen incluye a su derecha una regla vertical informativa: una línea, rayas por milímetro, marcas intermedias cada 5 mm y números cada centímetro. Comparte el desplazamiento del papel y se reajusta al tamaño visible, a la altura del raster y a las rotaciones; no añade marcas al canvas ni modifica los bytes de impresión.
+
+La estimación usa **8 puntos por milímetro** (384 puntos ≈ 48 mm imprimibles), documentados en la medición del raster de [print-on-my-desk, sección 10](https://github.com/eliorpom-cmd/print-on-my-desk/blob/main/docs/09-protocol.md#10--paper-feed-measured). Es una referencia nominal, no una calibración de esta unidad ni una regla física del monitor. Mide únicamente la altura del raster enviado, incluido su relleno mínimo; no incluye avances, retrocesos ni distancia hasta la cuchilla. No cambia ni interpreta las unidades de A3/A4.
+
 ## Intensidad de impresión
 
 Control global **Intensidad de impresión** para texto e imágenes, separado del umbral, tramado e inversión. Cada carga nueva selecciona **Máxima (93)**; no se persiste. Admite enteros de **16 a 93** (escala nativa A2 `0x10`–`0x5D`, paso 1), muestra el valor elegido y se bloquea durante conexión, operaciones y carga de imagen. Ajusta el calentamiento solicitado a la impresora y muestra una simulación visual orientativa, sin modificar los píxeles del canvas ni el raster BLE. No expresa vatios, energía porcentual ni una relación proporcional de potencia.

@@ -12,3 +12,12 @@
 #histogram-title{font-size:12px;font-weight:650}#histogram-chart{display:block;width:100%;height:auto;pointer-events:none}
 .histogram-scale,.histogram-axis{font-size:10px;color:var(--muted)}.histogram-scale{margin:8px 0 0}
 .histogram-axis{display:flex;justify-content:space-between;gap:6px}#histogram-summary{margin-top:10px;overflow-wrap:anywhere}
+
+/* The ruler shares the paper scroller, but never touches the printable canvas. */
+.preview-strip{display:grid;grid-template-columns:minmax(0,384px) 40px;gap:8px;max-width:432px;margin:auto;align-items:start}
+.preview-strip .paper{margin:0;width:100%;min-width:0}
+.preview-ruler{position:relative;width:40px;color:var(--muted);pointer-events:none;user-select:none}
+#preview-ruler{display:block;width:40px;overflow:visible}
+#preview-ruler line{stroke:currentColor;stroke-width:1;shape-rendering:crispEdges}
+#preview-ruler text{fill:currentColor;font:10px system-ui,sans-serif}
+.ruler-unit{position:absolute;top:-18px;left:19px;font-size:10px}.ruler-hint{margin-top:10px}
