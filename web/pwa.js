@@ -45,7 +45,7 @@ if (window.isSecureContext && 'serviceWorker' in navigator) {
   const check=document.getElementById('check-update');
   const apply=document.getElementById('apply-update');
   let registration, pending=false;
-  const offer=()=>{if(registration?.waiting){apply.hidden=false;status.textContent='Actualización disponible. No se aplicará sin tu permiso.';}};
+  const offer=()=>{if(registration?.waiting&&navigator.serviceWorker.controller&&registration.waiting.scriptURL!==navigator.serviceWorker.controller.scriptURL){apply.hidden=false;status.textContent='Actualización disponible. No se aplicará sin tu permiso.';}};
   async function checkUpdate(){
     check.disabled=true;
     try{
