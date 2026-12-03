@@ -1,6 +1,7 @@
 import { WIDTH, ROW_BYTES } from './protocol.js';
 import { layoutRichText, drawRichText } from './rich-layout.js';
 import { createEditor } from './editor.js';
+import { readDocument } from './documents.js';
 import { Printer, MIN_PRINT_INTENSITY, MAX_PRINT_INTENSITY, DEFAULT_PRINT_INTENSITY } from './printer.js';
 import { imageSize, monochrome, loadImage } from './image.js';
 
@@ -32,13 +33,14 @@ window.addEventListener('mxw01-update-guard',event=>{
   const request=event.detail;
   if(request.action==='release'){updateLock=false;clearTimeout(updateLease);updateControls();return;}
   request.busy=uiBusy||imageLoading||printer.busy||printer.connecting;
-  request.dirty=Boolean(selectedImage)||text.value!==initialText||JSON.stringify(editor.blocks)!==initialBlocks;
+  request.dirty=draftChanged();
   if(request.action==='prepare'&&!request.busy){
     updateLock=true;updateControls();
     clearTimeout(updateLease);updateLease=setTimeout(()=>{updateLock=false;updateControls();},8000);
   }
 });
 const initialText=text.value,initialBlocks=JSON.stringify(editor.blocks);
+function draftChanged() { return Boolean(selectedImage)||text.value!==initialText||JSON.stringify(editor.blocks)!==initialBlocks; }
 const supported = window.isSecureContext && Boolean(navigator.bluetooth);
 const printer = new Printer({onState(state) {
   $('device-state').textContent = state === 'connected' ? (printer.device.name || 'MXW01 conectada') : state === 'connecting' ? 'Conectando…' : 'Desconectada';
@@ -70,7 +72,7 @@ function updateControls() {
   for (const id of ['feed','retract']) $(id).disabled = busy || !printer.connected || !validDistance;
   $('distance').disabled = busy;
   editor.setDisabled(busy || imageLoading);
-  for (const id of ['text','size','align','content','image-file','threshold','image-mode','rotation','mirror','invert','intensity']) $(id).disabled = busy || imageLoading;
+  for (const id of ['text','size','align','content','image-file','document-file','threshold','image-mode','rotation','mirror','invert','intensity']) $(id).disabled = busy || imageLoading;
 }
 
 function render() {
@@ -219,6 +221,28 @@ async function selectImage(file) {
   finally { imageLoading = false; render(); }
 }
 $('image-file').addEventListener('change', () => selectImage($('image-file').files[0]));
+async function selectDocument(file) {
+  if (!file || uiBusy || updateLock || imageLoading || printer.busy || printer.connecting) return;
+  uiBusy = true; updateControls();
+  $('document-status').textContent = 'Leyendo archivo…';
+  try {
+    const document = await readDocument(file);
+    if (draftChanged() && !confirm('Abrir este archivo sustituirá la nota actual y su formato. La imagen se conserva. ¿Continuar?')) {
+      $('document-status').textContent = 'Apertura cancelada. Se conserva la nota actual.';
+      return;
+    }
+    if (document.markdown) editor.setMarkdown(document.text);
+    else editor.setPlain(document.text);
+    render();
+    $('document-status').textContent = `${file.name} · preparado solo en este dispositivo`;
+  } catch (error) { $('document-status').textContent = error.message; }
+  finally { uiBusy = false; updateControls(); }
+}
+$('document-file').addEventListener('change', () => {
+  const file = $('document-file').files[0];
+  $('document-file').value = '';
+  void selectDocument(file);
+});
 for (const id of ['size','align','font']) $(id).addEventListener('change', render);
 window.addEventListener('beforeunload', event => {
   if (uiBusy) { event.preventDefault(); event.returnValue = ''; }
