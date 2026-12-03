@@ -72,10 +72,11 @@ export function createEditor(onChange) {
     toast.insertText(value);
   },true);
   host.addEventListener('drop',event=>{event.preventDefault();event.stopImmediatePropagation();},true);
-  function setPlain(value){changing=true;toast.changeMode('wysiwyg',true);toast.setHTML(plainHTML(value),false);changing=false;read();}
+  function setPlain(value){changing=true;try{toast.changeMode('wysiwyg',true);toast.setHTML('',false);toast.moveCursorToStart();toast.insertText(value.replace(/\r\n?/g,'\n'));}finally{changing=false;}read();}
+  function setMarkdown(value){changing=true;try{toast.changeMode('markdown',true);toast.setMarkdown(value,false);}finally{changing=false;}read();}
   setPlain(source.value);
   return {
-    get blocks(){return blocks;},get invalid(){return invalid;},get length(){return toast.isMarkdownMode()?toast.getMarkdown().length:plainText(blocks).length;},get empty(){return !plainText(blocks).trim();},setPlain,
+    get blocks(){return blocks;},get invalid(){return invalid;},get length(){return toast.isMarkdownMode()?toast.getMarkdown().length:plainText(blocks).length;},get empty(){return !plainText(blocks).trim();},setPlain,setMarkdown,
     setDisabled(value){disabled=value;host.inert=value;for(const el of [visual,markdown]){el.setAttribute('contenteditable',String(!value));el.setAttribute('aria-disabled',String(value));}for(const button of host.querySelectorAll('button'))button.disabled=value;$('font').disabled=value;}
   };
 }
