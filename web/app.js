@@ -3,7 +3,7 @@ import { layoutRichText, drawRichText } from './rich-layout.js';
 import { createEditor } from './editor.js';
 import { readDocument } from './documents.js';
 import { Printer, MIN_PRINT_INTENSITY, MAX_PRINT_INTENSITY, DEFAULT_PRINT_INTENSITY } from './printer.js';
-import { imageSize, monochrome, loadImage } from './image.js';
+import { imageSize, monochrome, loadImage, luminanceHistogram } from './image.js';
 
 const $ = id => document.getElementById(id);
 const text = $('text'), canvas = $('preview');
@@ -133,6 +133,7 @@ function message(content, error = false) {
 }
 
 function updateControls() {
+  $('image-level-fields').hidden = !$('image-levels').checked;
   const busy=uiBusy||updateLock||fontLoading;
   $('font').disabled=uiBusy||updateLock||imageLoading;
   for(const id of ['font-search','font-category'])$(id).disabled=uiBusy||updateLock||imageLoading;
@@ -147,11 +148,39 @@ function updateControls() {
   for (const id of ['feed','retract']) $(id).disabled = busy || !printer.connected || !validDistance;
   $('distance').disabled = busy;
   editor.setDisabled(busy || imageLoading);
-  for (const id of ['text','size','align','content','image-file','document-file','threshold','image-mode','rotation','mirror','invert','intensity']) $(id).disabled = busy || imageLoading;
+  for (const id of ['text','size','align','content','image-file','document-file','threshold','image-mode','rotation','mirror','invert','intensity','image-levels','reset-levels']) $(id).disabled = busy || imageLoading;
+  for (const id of ['black-point','white-point']) $(id).disabled = busy || imageLoading || !$('image-levels').checked;
+}
+
+function renderHistogram(rgba) {
+  const bins = luminanceHistogram(rgba);
+  const maximum = Math.max(...bins);
+  $('histogram-bars').setAttribute('d',Array.from(bins,(count,tone)=>{
+    const h = maximum ? count / maximum * 88 : 0;
+    return count ? `M${12+tone} 96v-${h}h1v${h}Z` : '';
+  }).join(''));
+  const enabled = $('image-levels').checked;
+  const black = enabled ? Number($('black-point').value) : 0;
+  const white = enabled ? Number($('white-point').value) : 255;
+  const threshold = Number($('threshold').value);
+  const cutoff = black + threshold * (white-black) / 255;
+  const dither = $('image-mode').value !== 'threshold';
+  for (const [id,value] of [['histogram-black',black],['histogram-white',white],['histogram-threshold',cutoff]]) {
+    $(id).setAttribute('x1',String(12+value));
+    $(id).setAttribute('x2',String(12+value));
+    $(id).setAttribute('visibility',id === 'histogram-threshold' || enabled ? 'visible' : 'hidden');
+  }
+  $('histogram-threshold').setAttribute('stroke-dasharray',dither ? '4 3' : 'none');
+  const mode = dither
+    ? `Naranja discontinuo: referencia de oscuridad ${threshold} (128 neutro); no es un corte blanco/negro.`
+    : `Naranja continuo: umbral ${threshold}, equivalente a ${cutoff.toFixed(1)} en los tonos originales. ${threshold === 0 ? 'Con umbral 0 ningún tono pasa a negro.' : 'Los tonos inferiores pasan a negro; los demás, a blanco.'}`;
+  $('histogram-summary').textContent = `${rgba.length/4} píxeles de imagen; altura máxima: ${maximum} píxeles por tono. ${mode} ${enabled ? `Negro punteado: punto negro ${black}. Azul a trazos: punto blanco ${white}.` : 'Niveles desactivados.'} Distribución antes de niveles, puntos y antes de invertir; sin relleno del papel. Solo informativo, sin interacción.`;
+  $('image-histogram').hidden = false;
 }
 
 function render() {
   renderError = false;
+  $('image-histogram').hidden = true;
   const imageMode = $('content').value === 'image';
   $('text-editor').hidden = imageMode;
   $('image-editor').hidden = !imageMode;
@@ -181,7 +210,8 @@ function render() {
       ctx.restore();
       // Convertir solo las filas de imagen; el relleno mínimo de papel queda blanco.
       const image = ctx.getImageData(0,0,WIDTH,drawHeight);
-      const result = monochrome(image.data,WIDTH,drawHeight,Number($('threshold').value),$('image-mode').value,$('invert').checked);
+      renderHistogram(image.data);
+      const result = monochrome(image.data,WIDTH,drawHeight,Number($('threshold').value),$('image-mode').value,$('invert').checked,$('image-levels').checked ? {blackPoint:Number($('black-point').value),whitePoint:Number($('white-point').value)} : undefined);
       image.data.set(result.pixels); ctx.putImageData(image,0,0);
       raster = new Uint8Array(height * ROW_BYTES);
       raster.set(result.bytes);
@@ -282,7 +312,27 @@ $('content').addEventListener('change',render);
 $('threshold').addEventListener('input',render);
 $('image-mode').addEventListener('change',render);
 for (const id of ['rotation','mirror','invert']) $(id).addEventListener('change',render);
+function updateLevels() {
+  const black = Number($('black-point').value), white = Number($('white-point').value);
+  $('black-point').max = white - 1;
+  $('white-point').min = black + 1;
+  $('black-point-value').textContent = String(black);
+  $('white-point-value').textContent = String(white);
+}
+function resetLevels() {
+  $('image-levels').checked = false;
+  // Restore constraints first: previous endpoints may exclude neutral values.
+  $('black-point').max = 254;
+  $('white-point').min = 1;
+  $('black-point').value = 0;
+  $('white-point').value = 255;
+  updateLevels();
+}
+$('image-levels').addEventListener('change',render);
+for (const id of ['black-point','white-point']) $(id).addEventListener('input',()=>{updateLevels();render();});
+$('reset-levels').addEventListener('click',()=>{resetLevels();render();});
 async function selectImage(file) {
+  resetLevels();
   selectedImage = null;
   $('rotation').value = '0';
   $('mirror').value = 'none';

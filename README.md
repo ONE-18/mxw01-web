@@ -77,6 +77,22 @@ Verificación aislada de inversión en `features/image-inversion`, basada en `fe
 
 Se usa el mismo transporte BLE y confirmación que texto. Validado con pruebas unitarias y Chromium, incluido envío de imagen mediante GATT simulado. Pendiente impresión física de imágenes y validación en Android real; no afirmar calidad de papel a partir de los tests. Sin recorte, PDF o procesamiento por lotes. Rotación, reflejos y tramado Bayer/Floyd–Steinberg disponibles.
 
+### Niveles de imagen opcionales
+
+**Ajustar niveles de imagen** está desactivado por defecto: conserva exactamente los píxeles y bytes anteriores, también con extremos neutros 0 / 255. **Limpiar fondo** baja el punto blanco (255 por defecto); **Oscurecer figura** sube el negro (0 por defecto). Ambos muestran el valor y actualizan la vista previa al instante, sin modificar ni acumular cambios sobre la imagen original. Los extremos no pueden cruzarse. **Restablecer niveles** desactiva el ajuste y vuelve a 0 / 255; seleccionar o recibir otra imagen también lo reinicia. Alternar Texto/Imagen conserva el ajuste y no afecta al texto. Se bloquea durante carga y operaciones.
+
+La luminancia, ya compuesta sobre blanco y redimensionada/transformada, se remapea como `clip((L-negro)*255/(blanco-negro),0,255)` antes del umbral/Bayer/Floyd–Steinberg. Cuando los extremos no son neutros, los píxeles recortados al blanco se mantienen blancos incluso con umbral alto: no reciben puntos por desplazamiento del umbral ni por error entrante y no difunden error. Invertir colores sigue siendo el complemento final exacto dentro de las filas de imagen; el relleno mínimo de papel permanece blanco. No es eliminación semántica del fondo ni garantiza calidad física.
+
+API compatible: `monochrome(rgba,width,height,threshold,mode,invert,{blackPoint:0,whitePoint:255})`; omitir el séptimo argumento conserva el camino anterior. Si se indica, ambos extremos deben ser enteros finitos en 0–255 con negro < blanco; se rechazan opciones incompletas o inválidas. Versiones de recursos generadas automáticamente por el build; no se cambian manualmente.
+
+## Histograma informativo de imágenes
+
+Al cargar una imagen, **Distribución de tonos** muestra 256 niveles de luminancia (negro 0 → blanco 255), con altura proporcional al número de píxeles y el máximo indicado en texto. Se analiza la imagen ajustada a 384 px y transformada, sobre blanco y antes de niveles, umbral, tramado o inversión; el relleno mínimo del papel no cuenta. Los ajustes tonales no cambian la distribución de referencia.
+
+La línea naranja continua representa el umbral; con niveles activos se lleva a la escala original mediante `negro + umbral × (blanco − negro) / 255`. Umbral 0 no produce negro antes de invertir. En Bayer/Floyd la línea naranja discontinua es solo una referencia de oscuridad (128 neutro), **no un corte blanco/negro**. Con niveles activos aparecen también el punto negro punteado y el punto blanco azul a trazos. La leyenda textual explica valores, trazos y el efecto anterior a la inversión sin depender solo del color.
+
+Es únicamente informativo: no admite clics, arrastre ni foco de teclado, no cambia los controles ni los píxeles de impresión. Se oculta sin imagen válida o en modo texto. Los 48 rasters sintéticos de referencia conservados en `tests/fixtures/histogram-rasters.json` comprueban identidad con la versión anterior en los tres modos, con/sin niveles, inversión y umbrales extremos. La simulación BLE sigue comprobando los bytes enviados contra la vista previa; no acredita impresión física.
+
 ## Intensidad de impresión
 
 Control global **Intensidad de impresión** para texto e imágenes, separado del umbral, tramado e inversión. Cada carga nueva selecciona **Máxima (93)**; no se persiste. Admite enteros de **16 a 93** (escala nativa A2 `0x10`–`0x5D`, paso 1), muestra el valor elegido y se bloquea durante conexión, operaciones y carga de imagen. Ajusta el calentamiento solicitado a la impresora y muestra una simulación visual orientativa, sin modificar los píxeles del canvas ni el raster BLE. No expresa vatios, energía porcentual ni una relación proporcional de potencia.

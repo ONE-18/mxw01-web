@@ -7,3 +7,8 @@
 /* Keep supplied toolbar, menus and tabs; only contain them in the app panel. */
 #note-editor{background:white;min-width:0}#note-editor button{min-height:0;border-radius:0;font-weight:normal;transition:none}#note-editor .toastui-editor-defaultUI-toolbar{padding:0 6px}#note-editor .toastui-editor-toolbar-group{margin-left:0}#note-editor .toastui-editor-contents{font-synthesis:weight style}#note-editor .toastui-editor-contents h1{letter-spacing:normal}#note-editor .toastui-editor-popup{max-width:100%}#note-editor .toastui-editor-md-container{min-width:0}#note-editor .ProseMirror{overflow-wrap:anywhere}#note-editor[inert]{opacity:.55}
 /* Supplied native editor stylesheet is bundled separately as app.css. */
+/* Informative, non-focusable histogram; marker meanings are also given in text. */
+#image-histogram{margin:18px 0;padding:12px;border:1px solid var(--line);border-radius:8px;min-width:0;background:#f4f3ed}
+#histogram-title{font-size:12px;font-weight:650}#histogram-chart{display:block;width:100%;height:auto;pointer-events:none}
+.histogram-scale,.histogram-axis{font-size:10px;color:var(--muted)}.histogram-scale{margin:8px 0 0}
+.histogram-axis{display:flex;justify-content:space-between;gap:6px}#histogram-summary{margin-top:10px;overflow-wrap:anywhere}
