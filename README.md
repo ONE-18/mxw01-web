@@ -2,7 +2,7 @@
 
 ## Flujo vigente de desarrollo y publicación
 
-`npm run deploy` ejecuta pruebas Node 22 → build → Chromium aislado → despliegue → comparación exacta por HTTPS, con rollback a la imagen anterior ante fallo. `npm run deploy -- --rollback` restaura la publicación previa. Versiones de recursos y precache automáticos; rama/commit/estado visibles; actualización PWA explícita y protegida entre ventanas. Uso, requisitos, límites y migración inicial: [publicación y versiones](docs/development-workflow.md).
+`npm run deploy` ejecuta build → despliegue → comparación exacta por HTTPS, con rollback a la imagen anterior ante fallo, **sin baterías de pruebas automáticas**. Solo si se solicita expresamente, `npm run deploy -- --full-tests` añade las suites Node 22 y Chromium aislado. `npm run deploy -- --rollback` restaura la publicación previa. Versiones de recursos y precache automáticos; rama/commit/estado visibles; actualización PWA explícita y protegida entre ventanas. Uso, requisitos, límites y migración inicial: [publicación y versiones](docs/development-workflow.md).
 
 Las secciones de verificación de funcionalidades siguientes conservan evidencia histórica; sus versiones manuales, estados «sin commit» y comandos de publicación directa no describen el flujo vigente. No incrementar versiones a mano ni desplegar saltándose el script.
 
@@ -92,6 +92,12 @@ Al cargar una imagen, **Distribución de tonos** muestra 256 niveles de luminanc
 La línea naranja continua representa el umbral; con niveles activos se lleva a la escala original mediante `negro + umbral × (blanco − negro) / 255`. Umbral 0 no produce negro antes de invertir. En Bayer/Floyd la línea naranja discontinua es solo una referencia de oscuridad (128 neutro), **no un corte blanco/negro**. Con niveles activos aparecen también el punto negro punteado y el punto blanco azul a trazos. La leyenda textual explica valores, trazos y el efecto anterior a la inversión sin depender solo del color.
 
 Es únicamente informativo: no admite clics, arrastre ni foco de teclado, no cambia los controles ni los píxeles de impresión. Se oculta sin imagen válida o en modo texto. Los 48 rasters sintéticos de referencia conservados en `tests/fixtures/histogram-rasters.json` comprueban identidad con la versión anterior en los tres modos, con/sin niveles, inversión y umbrales extremos. La simulación BLE sigue comprobando los bytes enviados contra la vista previa; no acredita impresión física.
+
+## Regla de la vista previa
+
+La vista previa de texto e imagen incluye a su derecha una regla vertical informativa: una línea, rayas por milímetro, marcas intermedias cada 5 mm y números cada centímetro. Comparte el desplazamiento del papel y se reajusta al tamaño visible, a la altura del raster y a las rotaciones; no añade marcas al canvas ni modifica los bytes de impresión.
+
+La estimación usa **8 puntos por milímetro** (384 puntos ≈ 48 mm imprimibles), documentados en la medición del raster de [print-on-my-desk, sección 10](https://github.com/eliorpom-cmd/print-on-my-desk/blob/main/docs/09-protocol.md#10--paper-feed-measured). Es una referencia nominal, no una calibración de esta unidad ni una regla física del monitor. La regla comienza en el borde superior del papel y suma **9 mm de margen superior ya existente, según la medición del usuario**, a la altura del raster enviado (incluido su relleno mínimo). La vista previa muestra ese espacio blanco fuera del canvas: el contenido empieza en 9 mm. No se añaden filas al envío ni se ordenan movimientos para crearlo. No incluye otros avances, retrocesos ni distancia adicional hasta la cuchilla. No cambia ni interpreta las unidades de A3/A4.
 
 ## Intensidad de impresión
 

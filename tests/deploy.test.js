@@ -15,3 +15,11 @@ test('publisher reports rollback failure honestly',async()=>{
  const {publish}=await import('../scripts/deploy.mjs');
  await assert.rejects(publish({image:'new',previous:'old',apply:async()=>{},verify:async()=>{throw new Error('unreachable');}}),/ROLLBACK FAILED/);
 });
+
+test('deployment defaults to no automatic test suites and full tests require explicit opt-in',async()=>{
+ const {deploymentOptions}=await import('../scripts/deploy.mjs');
+ assert.equal(typeof deploymentOptions,'function');
+ assert.deepEqual(deploymentOptions([]),{fullTests:false,rollback:false});
+ assert.deepEqual(deploymentOptions(['--full-tests']),{fullTests:true,rollback:false});
+ assert.deepEqual(deploymentOptions(['--rollback']),{fullTests:false,rollback:true});
+});
