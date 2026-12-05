@@ -9,6 +9,8 @@ El workflow `.github/workflows/pages.yml` compila y publica únicamente `dist/` 
 3. En **Actions → Deploy master to GitHub Pages → Run workflow**, seleccionar `master` si hace falta iniciar la primera publicación. Los siguientes pushes/merges a `master` publican automáticamente.
 4. Abrir la URL que aparece en el environment `github-pages`. Sin dominio personalizado, la esperada es `https://one-18.github.io/mxw01-web/`.
 
+El build de Pages usa **Node 24**. Las acciones JavaScript de checkout, setup, configuración y publicación, incluida la subida de artefactos interna del composite, usan runtime Node 24. No se fuerza el runtime mediante variables de compatibilidad; las acciones de Pages están actualizadas a versiones nativas compatibles. El Docker de desarrollo mantiene su versión independiente.
+
 Solo el job de publicación dispone de `pages: write` e `id-token: write`; no hay PAT ni secretos adicionales. Las acciones están fijadas a commits oficiales y no se conservan credenciales en el checkout. Las publicaciones se serializan para no interrumpir una publicación en curso.
 
 ## Alcance y comprobaciones
