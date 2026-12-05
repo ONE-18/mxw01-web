@@ -1,5 +1,9 @@
 # MXW01 Web — v1
 
+## Versión estable en GitHub Pages
+
+Workflow preparado en `.github/workflows/pages.yml` para publicar `dist/` desde `master`, sin baterías completas. Activación y límites: [GitHub Pages](docs/github-pages.md).
+
 ## Flujo vigente de desarrollo y publicación
 
 `npm run deploy` ejecuta build → despliegue → comparación exacta por HTTPS, con rollback a la imagen anterior ante fallo, **sin baterías de pruebas automáticas**. Solo si se solicita expresamente, `npm run deploy -- --full-tests` añade las suites Node 22 y Chromium aislado. `npm run deploy -- --rollback` restaura la publicación previa. Versiones de recursos y precache automáticos; rama/commit/estado visibles; actualización PWA explícita y protegida entre ventanas. Uso, requisitos, límites y migración inicial: [publicación y versiones](docs/development-workflow.md).
