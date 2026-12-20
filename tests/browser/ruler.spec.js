@@ -15,7 +15,7 @@ async function aligned(page,mm) {
  const rows=await page.locator('#preview').getAttribute('height');
  expect(Math.abs(tick.y-(c.y+(mm-9)*8*c.height/Number(rows)))).toBeLessThan(1);
 }
-test('preview ruler has centimeter numbers, half-centimeter and millimeter ticks without changing raster',async({page})=>{
+test('preview ruler has centimeter numbers, half-centimeter and millimeter ticks without changing raster',async({page},testInfo)=>{
  await page.goto('/');
  await expect(page.locator('#preview-ruler')).toBeVisible();
  await image(page,400);
@@ -37,7 +37,7 @@ test('preview ruler has centimeter numbers, half-centimeter and millimeter ticks
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
  await page.setViewportSize({width:360,height:850});
- await page.locator('.paper-bed').screenshot({path:'.git/preview-top-margin-evidence/mobile.png'});
+ await page.locator('.paper-bed').screenshot({path:testInfo.outputPath('ruler-mobile.png')});
  await page.locator('#content').selectOption('text');
  const rows=await page.locator('#preview').getAttribute('height');
  await expect(page.locator('#preview-ruler [data-mm]')).toHaveCount(Math.floor(Number(rows)/8+9)+1);

@@ -98,7 +98,7 @@ test('visual paste is plain text, blocks remote HTML and enforces the text and r
   await editor.fill('x'.repeat(5001));
   await expect(page.locator('#editor-status')).toContainText('5000');
   await editor.fill('W '.repeat(2500));
-  await page.getByLabel('Tamaño de letra').selectOption('32');
+  await page.getByLabel('Tamaño de letra').fill('32');
   await expect(page.locator('#dimensions')).toContainText('4096');
   await expect(page.locator('#print')).toBeDisabled();
 });
@@ -107,7 +107,7 @@ test('styled raster has white outer margins for large headings, accents and ital
   await page.goto('/');
   await mode(page,'Markdown');
   await page.getByLabel('Texto Markdown',{exact:true}).fill('# ***ÁÉÍÓÚ fj***\n## *jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj*\n- **Árbol** y *pingüino*\n1. WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW');
-  await page.getByLabel('Tamaño de letra').selectOption('32');
+  await page.getByLabel('Tamaño de letra').fill('32');
   for(const family of ['sans-serif','serif','monospace'])for(const align of ['left','center','right']) {
     await page.getByLabel('Tipografía de la nota').selectOption(family);
     await page.getByLabel('Alineación').selectOption(align);

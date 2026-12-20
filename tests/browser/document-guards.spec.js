@@ -68,7 +68,7 @@ test('document height limit blocks printing without truncating the source',async
   await page.goto('/');
   const source='W '.repeat(2500);
   await upload(page,'tall.txt',source);
-  await page.getByLabel('Tamaño de letra').selectOption('32');
+  await page.getByLabel('Tamaño de letra').fill('32');
   await expect(page.locator('#text')).toHaveValue(source);
   await expect(page.locator('#dimensions')).toContainText('4096');
   await expect(page.locator('#print')).toBeDisabled();

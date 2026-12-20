@@ -12,7 +12,7 @@ test('TXT preserves leading and trailing spaces and empty final lines literally'
 test('file names are text, not markup, and opening leaves typography and intensity unchanged',async({page})=>{
   await page.goto('/');
   await page.getByLabel('Tipografía de la nota').selectOption('monospace');
-  await page.getByLabel('Tamaño de letra').selectOption('20');
+  await page.getByLabel('Tamaño de letra').fill('20');
   await page.getByLabel('Alineación').selectOption('right');
   await page.getByLabel('Intensidad de impresión',{exact:true}).fill('42');
   await upload(page,'<img onerror=alert(1)>.txt','Café');

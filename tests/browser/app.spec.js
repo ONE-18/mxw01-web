@@ -141,7 +141,7 @@ test('editor renders monochrome text and adapts to mobile and desktop', async ({
   await page.goto('/');
   await expect(page.getByRole('heading', {name: 'Texto en papel.'})).toBeVisible();
   await page.getByLabel('Tu texto').fill('¡Hola, Juan!\nÁrbol, pingüino y ñ.\n\n' + 'palabralarga'.repeat(12));
-  await page.getByLabel('Tamaño de letra').selectOption('32');
+  await page.getByLabel('Tamaño de letra').fill('32');
   await page.getByLabel('Alineación').selectOption('center');
   await expect(page.locator('#preview')).toHaveAttribute('width', '384');
   const bitmap = await page.locator('#preview').evaluate(canvas => {

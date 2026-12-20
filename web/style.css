@@ -24,6 +24,12 @@
 
 .preview-top-margin{height:0;background:#fff}
 
+/* Text size is metadata, with the same touch target as existing numeric controls. */
+#size{width:100%;min-width:0;min-height:46px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:7px;padding:8px;background:#fff;color:var(--green)}
+#size:focus-visible{outline:3px solid #b77737;outline-offset:3px}
+#size-hint{margin:0 0 16px}
+#text-rotation-hint{margin:8px 0 20px}
+
 /* A title/value row directly above the full-width, touch-sized slider. */
 .range-control{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;margin:16px 0}
 .range-control>label{grid-column:1;grid-row:1;margin:0}

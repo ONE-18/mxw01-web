@@ -43,7 +43,11 @@ export function layoutRichText(blocks, {size, family, width, measure}) {
         if (metrics(token,font).left+metrics(token,font).right<=available) {append(token,font);continue;}
         // Segmenter conserva grafemas (acentos combinados y secuencias emoji).
         const chars=typeof Intl.Segmenter==='function' ? [...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(token)].map(s=>s.segment) : [...token];
-        for(const char of chars) {if(!append(char,font)){flush();append(char,font);}}
+        for(const char of chars) {
+          if(append(char,font)) continue;
+          if(pieces.length) flush();
+          if(!append(char,font)) throw new RangeError('Un glifo supera el ancho disponible. Reduce la letra o cambia la tipografía.');
+        }
       }
     }
     flush();

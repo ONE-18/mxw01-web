@@ -67,7 +67,7 @@ test('all six local fonts really load offline and yield distinct styled rasters 
    },family)).toBe(true);
   }
   for(const size of ['20','24','32'])for(const align of ['left','center','right']){
-   await page.locator('#size').selectOption(size);await page.locator('#align').selectOption(align);
+   await page.locator('#size').fill(size);await page.locator('#align').selectOption(align);
    const edges=await page.locator('#preview').evaluate(c=>{
     const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
     let edge=0,ink=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(d[(y*c.width+x)*4]===0){ink++;if(x<8||x>=c.width-8||y<8||y>=c.height-8)edge++;}

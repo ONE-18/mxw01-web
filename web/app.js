@@ -138,7 +138,7 @@ function updateControls() {
   for (const id of ['feed','retract']) $(id).disabled = busy || !printer.connected || !validDistance;
   $('distance').disabled = busy;
   editor.setDisabled(busy || imageLoading);
-  for (const id of ['text','size','align','content','image-file','document-file','threshold','image-mode','rotation','mirror','invert','intensity','image-levels','reset-levels']) $(id).disabled = busy || imageLoading;
+  for (const id of ['text','size','size-range','text-rotation','align','content','image-file','document-file','threshold','image-mode','rotation','mirror','invert','intensity','image-levels','reset-levels']) $(id).disabled = busy || imageLoading;
   for (const id of ['black-point','white-point']) $(id).disabled = busy || imageLoading || !$('image-levels').checked;
 }
 
@@ -213,33 +213,49 @@ function render() {
   if(fontLoading || fontFailure){updateControls();return;}
   if(editor.invalid){raster=null;renderError=true;canvas.height=90;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,WIDTH,90);$('dimensions').textContent='Corrige el formato Markdown antes de imprimir.';$('count').textContent=`${editor.length} / 5000`;updateControls();return;}
   const size = Number($('size').value);
-  let ctx = canvas.getContext('2d', {willReadFrequently:true});
-  let layout;
+  const rotation = Number($('text-rotation').value);
+  const sideways = rotation === 90 || rotation === 270;
+  // Componer a lo largo del papel, nunca reducir una nota ya rasterizada.
+  const source = document.createElement('canvas');
+  let ctx = source.getContext('2d', {willReadFrequently:true});
+  let layout, sourceWidth;
   $('count').textContent = `${editor.length} / 5000`;
   try {
-    layout = layoutRichText(editor.blocks, {size, family:activeFamily, width:WIDTH,
+    if (!Number.isInteger(size) || size < 8 || size > 96) throw new RangeError('Escoge un tamaño entero entre 8 y 96 px.');
+    if (![0,90,180,270].includes(rotation)) throw new RangeError('Escoge una rotación de 0, 90, 180 o 270 grados.');
+    layout = layoutRichText(editor.blocks, {size, family:activeFamily, width:sideways ? 4096 : WIDTH,
       measure(value,font) {ctx.font=font;return ctx.measureText(value);}});
+    if (sideways && layout.height > WIDTH) throw new RangeError('El texto girado supera los 384 px de ancho. Reduce la letra, acorta la nota o usa 0° / 180°.');
+    sourceWidth = sideways ? Math.max(90,Math.ceil(Math.max(0,...layout.lines.map(line=>line.width)))+24) : WIDTH;
   } catch(error) {
     raster = null; renderError = true; canvas.height=90;
-    ctx.fillStyle='#fff';ctx.fillRect(0,0,WIDTH,90);
+    const errorCtx=canvas.getContext('2d');
+    errorCtx.fillStyle='#fff';errorCtx.fillRect(0,0,WIDTH,90);
     $('dimensions').textContent=error.message;updateControls();return;
   }
-  const {height,lines}=layout;
+  const sourceHeight = sideways ? WIDTH : layout.height;
+  source.width=sourceWidth;source.height=sourceHeight;
+  ctx=source.getContext('2d',{willReadFrequently:true});
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,sourceWidth,sourceHeight);
+  drawRichText(ctx,layout,$('align').value,sourceWidth);
+  const original=ctx.getImageData(0,0,sourceWidth,sourceHeight).data;
+  const height = sideways ? sourceWidth : sourceHeight;
   canvas.height=height;
-  ctx=canvas.getContext('2d',{willReadFrequently:true});
-  ctx.fillStyle='#fff';ctx.fillRect(0,0,WIDTH,height);
-  drawRichText(ctx,layout,$('align').value,WIDTH);
-  const image = ctx.getImageData(0,0,WIDTH,height);
+  const outputCtx=canvas.getContext('2d',{willReadFrequently:true});
+  const image=outputCtx.createImageData(WIDTH,height);
   raster = new Uint8Array(height * ROW_BYTES);
-  for (let pixel = 0; pixel < WIDTH * height; pixel++) {
-    const i = pixel * 4;
-    const black = image.data[i] < 160;
+  // Giro entero de píxeles tras umbral: conserva exactamente grosor y antialias resuelto.
+  for(let y=0;y<sourceHeight;y++)for(let x=0;x<sourceWidth;x++) {
+    const black = original[(y*sourceWidth+x)*4] < 160;
+    const dx = rotation===90 ? sourceHeight-1-y : rotation===180 ? sourceWidth-1-x : rotation===270 ? y : x;
+    const dy = rotation===90 ? x : rotation===180 ? sourceHeight-1-y : rotation===270 ? sourceWidth-1-x : y;
+    const pixel=dy*WIDTH+dx,i=pixel*4;
     if (black) raster[pixel >> 3] |= 1 << (pixel & 7);
-    image.data[i] = image.data[i+1] = image.data[i+2] = black ? 0 : 255;
-    image.data[i+3] = 255;
+    image.data[i]=image.data[i+1]=image.data[i+2]=black?0:255;
+    image.data[i+3]=255;
   }
-  ctx.putImageData(image,0,0);
-  $('dimensions').textContent = `${lines.length} líneas · ${WIDTH} × ${height} px · previsualización del envío`;
+  outputCtx.putImageData(image,0,0);
+  $('dimensions').textContent = `${layout.lines.length} líneas · ${WIDTH} × ${height} px · ${rotation}° · previsualización del envío`;
   updateControls();
 }
 
@@ -360,7 +376,13 @@ $('document-file').addEventListener('change', () => {
   void selectDocument(file);
 });
 $('font').addEventListener('change', () => void selectFont());
-for (const id of ['size','align']) $(id).addEventListener('change', render);
+$('size').addEventListener('input', () => {
+  const value = Number($('size').value);
+  if (Number.isInteger(value) && value >= 8 && value <= 96) $('size-range').value = String(value);
+  render();
+});
+$('size-range').addEventListener('input', () => { $('size').value = $('size-range').value; render(); });
+for (const id of ['size','align','text-rotation']) $(id).addEventListener('change', render);
 window.addEventListener('beforeunload', event => {
   if (uiBusy) { event.preventDefault(); event.returnValue = ''; }
 });
