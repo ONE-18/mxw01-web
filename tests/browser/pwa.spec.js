@@ -33,11 +33,11 @@ test('registers a worker, opens offline and never saves user content', async ({ 
   await intensity.fill('16');
   await expect(page.locator('#intensity-value')).toHaveText('16 / 93');
   await expect(page.locator('#preview')).toHaveCSS('opacity','0.25');
-  await expect(page.locator('#preview-simulation')).toHaveText('Simulación orientativa de intensidad; el resultado depende del papel y de la impresora.');
+  await expect(page.locator('#preview-simulation, #check-update')).toHaveCount(0);
   await expect(page.getByRole('heading', {name:'Texto en papel.'})).toBeVisible();
   await expect(page.getByLabel('Tu texto')).not.toHaveText('NOTA PRIVADA QUE NO DEBE GUARDARSE');
   await page.getByLabel('Tu texto').fill('Preparada sin red');
-  await expect(page.locator('#dimensions')).toContainText('previsualización del envío');
+  await expect(page.locator('#dimensions')).toContainText('384 ×');
   await page.getByLabel('Contenido a imprimir').selectOption('image');
   const invert=page.getByRole('checkbox',{name:'Invertir colores',exact:true});
   await expect(invert).not.toBeChecked();
@@ -60,12 +60,14 @@ test('offers the browser install prompt and hides it after acceptance', async ({
   await expect(page.getByRole('button', {name:'Instalar app',exact:true})).toBeHidden();
 });
 
-test('explains manual installation and standalone mode without a fake install button', async ({ page }) => {
+test('keeps installation help hidden without a browser prompt and after installation', async ({ page }) => {
   await ready(page);
-  await expect(page.locator('#install-help')).toContainText('Chrome');
+  await expect(page.locator('#install-help')).toBeEmpty();
+  await expect(page.locator('#install-panel')).toBeHidden();
   await expect(page.getByRole('button', {name:'Instalar app',exact:true})).toBeHidden();
   await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
-  await expect(page.locator('#install-help')).toContainText('instalada');
+  await expect(page.locator('#install-help')).toBeEmpty();
+  await expect(page.locator('#install-panel')).toBeHidden();
 });
 
 test('Chromium reports no installability errors', async ({ page, context }) => {

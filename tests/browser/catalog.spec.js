@@ -18,7 +18,8 @@ test('one native font dropdown downloads nothing until selection and caches only
  await expect(page.locator('#font')).toHaveValue('sans-serif');
  expect(fonts).toEqual([]);
  await page.locator('#font').selectOption('"MX Lato"');
- await expect(page.locator('#font-status')).toContainText('Lato lista');
+ await expect(page.locator('#size')).toBeEnabled();
+ await expect(page.locator('#font-status')).not.toContainText('No se pudo cargar');
  expect(new Set(fonts).size).toBe(4);
  expect(fonts.every(url=>url.includes('/fonts/lato-latin-')&&!url.includes('?'))).toBe(true);
  await expect.poll(()=>page.evaluate(async()=> (await(await caches.open('mxw01-fonts-v1')).keys()).length)).toBe(4);
@@ -26,13 +27,14 @@ test('one native font dropdown downloads nothing until selection and caches only
  await expect(page.locator('#font option')).toHaveCount(33);
  await context.setOffline(true);await page.reload();
  await page.locator('#font').selectOption('"MX Lato"');
- await expect(page.locator('#font-status')).toContainText('Lato lista');
+ await expect(page.locator('#size')).toBeEnabled();
+ await expect(page.locator('#font-status')).not.toContainText('No se pudo cargar');
  await page.locator('#font').selectOption('"MX Inter"');
  await expect(page.locator('#font-status')).toContainText('No se pudo cargar');
  await expect(page.locator('#font-status')).toContainText('sin conexión');
  await expect(page.locator('#print')).toBeDisabled();
  await page.locator('#font').selectOption('serif');
- await expect(page.locator('#font-status')).toContainText('dispositivo');
+ await expect(page.locator('#font-status')).toBeEmpty();
 });
 
 test('all thirty dependency families load real four-style combinations with distinct rasters',async({page})=>{
@@ -42,7 +44,8 @@ test('all thirty dependency families load real four-style combinations with dist
  const rasters=[];
  for(const font of catalog){
   await page.locator('#font').selectOption(font.family);
-  await expect(page.locator('#font-status')).toContainText('lista');
+  await expect(page.locator('#size')).toBeEnabled();
+  await expect(page.locator('#font-status')).not.toContainText('No se pudo cargar');
   expect(await page.evaluate(async family=>{
    for(const style of ['','bold ','italic ','bold italic '])if(!(await document.fonts.load(`${style}24px ${family}`,'Árbol pingüino ñ')).length)return false;
    return true;

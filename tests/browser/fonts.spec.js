@@ -22,7 +22,7 @@ test('font loading blocks stale printing and update activation until real faces 
  expect(await page.evaluate(()=>{const detail={action:'inspect'};dispatchEvent(new CustomEvent('mxw01-update-guard',{detail}));return detail.busy;})).toBe(true);
  // Switch while the first face is pending; its later completion must not win.
  await select(page,families[1]);
- await expect(page.locator('#font-status')).toContainText('Merriweather');
+ await expect(page.locator('#font')).toHaveValue(families[1]);
  await expect(page.locator('#size')).toBeEnabled();
  const chosen=await preview(page);
  await page.evaluate(()=>window.releaseFonts());
@@ -42,8 +42,8 @@ test('font failure is explicit and cannot print a fallback raster; generic choic
  await expect(page.locator('#print')).toBeDisabled();
  await expect(page.locator('#size')).toBeEnabled();
  await select(page,'serif');
- await expect(page.locator('#font-status')).toContainText('dispositivo');
- await expect(page.locator('#dimensions')).toContainText('previsualización del envío');
+ await expect(page.locator('#font-status')).toBeEmpty();
+ await expect(page.locator('#dimensions')).toContainText('384 ×');
 });
 
 test('all six local fonts really load offline and yield distinct styled rasters with clear margins',async({page,context})=>{
@@ -51,14 +51,15 @@ test('all six local fonts really load offline and yield distinct styled rasters 
  const remote=[];page.on('request',r=>{if(!['127.0.0.1','mxw01.proxlocal.duckdns.org'].includes(new URL(r.url()).hostname))remote.push(r.url());});
  await page.goto('/');await page.evaluate(()=>navigator.serviceWorker.ready);
  await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
- for(const family of ['"MX Inter"','"MX Lora"','"MX JetBrains Mono"','"MX Dancing Script"','"MX Anton"',...families]){await select(page,family);await expect(page.locator('#font-status')).toContainText('lista');}
+ for(const family of ['"MX Inter"','"MX Lora"','"MX JetBrains Mono"','"MX Dancing Script"','"MX Anton"',...families]){await select(page,family);await expect(page.locator('#size')).toBeEnabled();await expect(page.locator('#font-status')).not.toContainText('No se pudo cargar');}
  await context.setOffline(true);await page.reload();
  await page.getByLabel('Archivo TXT o Markdown').setInputFiles({name:'fonts.md',mimeType:'text/markdown',buffer:Buffer.from('# ***ÁÉÍÓÚ fj***\n## *jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj*\n- **Árbol** y *pingüino*\n1. WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW')});
  const rasters=[];
  for(const family of ['sans-serif','serif','monospace','"MX Inter"','"MX Lora"','"MX JetBrains Mono"','"MX Dancing Script"','"MX Anton"',...families]){
   await select(page,family);
   if(family.includes('MX')){
-   await expect(page.locator('#font-status')).toContainText('lista');
+   await expect(page.locator('#size')).toBeEnabled();
+   await expect(page.locator('#font-status')).not.toContainText('No se pudo cargar');
    expect(await page.evaluate(async family=>{
     for(const style of ['','bold ','italic ','bold italic ']){
      const faces=await document.fonts.load(`${style}24px ${family}`,'Árbol pingüino ñ');

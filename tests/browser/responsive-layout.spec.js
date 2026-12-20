@@ -14,10 +14,11 @@ for(const viewport of [{width:360,height:740},{width:390,height:844},{width:1280
   await page.setViewportSize(viewport);
   await page.goto('/');
   await page.getByLabel('Archivo TXT o Markdown').setInputFiles({name:'long.txt',mimeType:'text/plain',buffer:Buffer.from('Una nota larga para revisar el diseño.\n'.repeat(30))});
-  await expect(page.locator('#dimensions')).toContainText('previsualización del envío');
+  await expect(page.locator('#dimensions')).toContainText('384 ×');
   await page.locator('#font').scrollIntoViewIfNeeded();
   await page.locator('#font').selectOption('"MX Lato"');
-  await expect(page.locator('#font-status')).toContainText('Lato lista');
+  await expect(page.locator('#size')).toBeEnabled();
+  await expect(page.locator('#font-status')).not.toContainText('No se pudo cargar');
   await previewInView(page);
   await page.locator('#align').scrollIntoViewIfNeeded();
   await page.locator('#align').selectOption('center');
@@ -100,7 +101,8 @@ for(const mode of ['WYSIWYG','Markdown']){
   await page.locator('#document-file').setInputFiles({name:mode==='Markdown'?'stacking.md':'stacking.txt',mimeType:'text/plain',buffer:Buffer.from('Una nota larga para revisar el diseño.\n'.repeat(30))});
   await expect(page.getByRole('textbox',{name:mode==='Markdown'?'Texto Markdown':'Tu texto',exact:true})).toBeVisible();
   await page.locator('#font').selectOption('"MX Lato"');
-  await expect(page.locator('#font-status')).toContainText('Lato lista');
+  await expect(page.locator('#size')).toBeEnabled();
+  await expect(page.locator('#font-status')).not.toContainText('No se pudo cargar');
   await page.locator('#align').scrollIntoViewIfNeeded();
   await page.locator('#align').selectOption('center');
   await page.locator('#align').focus();

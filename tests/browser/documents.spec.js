@@ -27,7 +27,7 @@ test('TXT imports UTF-8 literally into the visual editor without connecting or u
   await expect(editor).toBeVisible();
   await expect(editor.locator('strong,h1,script')).toHaveCount(0);
   await expect(page.locator('#document-status')).toContainText('nota.TXT');
-  await expect(page.locator('#dimensions')).toContainText('previsualización del envío');
+  await expect(page.locator('#dimensions')).toContainText('384 ×');
   await expect(page.locator('#device-state')).toHaveText('Desconectada');
   expect(await picker(page).inputValue()).toBe('');
   expect(await page.evaluate(()=>window.injected)).toBeUndefined();

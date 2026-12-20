@@ -112,7 +112,7 @@ test('level fields are visible only while adjustments are enabled',async({page})
  await page.goto('/');
  await page.locator('#content').selectOption('image');
  const toggle=page.getByRole('checkbox',{name:'Ajustar niveles de imagen',exact:true});
- const fields=['#white-point','#white-point-value','#black-point','#black-point-value','#reset-levels','#levels-hint','label[for="white-point"]','label[for="black-point"]'];
+ const fields=['#white-point','#white-point-value','#black-point','#black-point-value','#reset-levels','label[for="white-point"]','label[for="black-point"]'];
  const visibility=async visible=>{for(const selector of fields)await expect(page.locator(selector))[visible?'toBeVisible':'toBeHidden']();};
  await expect(toggle).toBeVisible();await expect(toggle).not.toBeChecked();await visibility(false);
  await toggle.check();await visibility(true);

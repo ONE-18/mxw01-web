@@ -1,5 +1,10 @@
 const button = document.getElementById('install-app');
 const help = document.getElementById('install-help');
+const installPanel = document.getElementById('install-panel');
+function installStatus(message) {
+  help.textContent = message;
+  installPanel.hidden = button.hidden && !message;
+}
 let deferredPrompt = null;
 let installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
@@ -7,21 +12,17 @@ function showInstalled() {
   installed = true;
   deferredPrompt = null;
   button.hidden = true;
-  help.textContent = 'App instalada. Ábrela desde su icono; Bluetooth sigue necesitando un navegador compatible.';
+  installStatus('');
 }
 
 if (installed) showInstalled();
-else if (!window.isSecureContext) {
-  help.textContent = 'Para instalar la app, abre esta página mediante HTTPS en Chrome para Android.';
-} else {
-  help.textContent = 'En Chrome para Android: menú ⋮ → Añadir a pantalla de inicio → Instalar. En iPhone/iPad: Safari → Compartir → Añadir a pantalla de inicio (sin impresión Bluetooth).';
-}
 
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault();
   if (installed) return;
   deferredPrompt = event;
   button.hidden = false;
+  installStatus('');
 });
 
 button.addEventListener('click', async () => {
@@ -29,12 +30,13 @@ button.addEventListener('click', async () => {
   const prompt = deferredPrompt;
   deferredPrompt = null;
   button.hidden = true;
+  installStatus('');
   try {
     await prompt.prompt();
     const choice = await prompt.userChoice;
     if (choice.outcome === 'accepted') showInstalled();
   } catch {
-    help.textContent = 'No se pudo abrir la instalación. Usa el menú de Chrome → Añadir a pantalla de inicio → Instalar.';
+    installStatus('No se pudo abrir la instalación.');
   }
 });
 
@@ -42,12 +44,12 @@ window.addEventListener('appinstalled', showInstalled);
 
 if (window.isSecureContext && 'serviceWorker' in navigator) {
   const status=document.getElementById('update-status');
-  const check=document.getElementById('check-update');
+  const updatePanel=document.getElementById('update-panel');
   const apply=document.getElementById('apply-update');
+  function updateStatus(message){status.textContent=message;updatePanel.hidden=apply.hidden&&!message;}
   let registration, pending=false;
-  const offer=()=>{if(registration?.waiting&&navigator.serviceWorker.controller&&registration.waiting.scriptURL!==navigator.serviceWorker.controller.scriptURL){apply.hidden=false;status.textContent='Actualización disponible. No se aplicará sin tu permiso.';}};
+  const offer=()=>{if(registration?.waiting&&navigator.serviceWorker.controller&&registration.waiting.scriptURL!==navigator.serviceWorker.controller.scriptURL){apply.hidden=false;updateStatus('Actualización disponible. No se aplicará sin tu permiso.');}};
   async function checkUpdate(){
-    check.disabled=true;
     try{
       const response=await fetch('./version.json?check='+Date.now(),{cache:'no-store'});
       if(!response.ok)throw new Error();
@@ -55,10 +57,9 @@ if (window.isSecureContext && 'serviceWorker' in navigator) {
       if(!/^[a-f0-9]{20}$/.test(info.id))throw new Error();
       registration=await navigator.serviceWorker.register(`./sw.js?v=${info.id}`,{updateViaCache:'none'});
       watch();
-      status.textContent=info.id===BUILD_INFO.id?'La aplicación está actualizada.':'Preparando actualización; puedes seguir trabajando.';
+      updateStatus(info.id===BUILD_INFO.id?'La aplicación está actualizada.':'Preparando actualización; puedes seguir trabajando.');
       offer();
-    }catch{status.textContent='No se pudo comprobar la actualización. Tu contenido sigue intacto.';}
-    finally{check.disabled=false;}
+    }catch{updateStatus('No se pudo comprobar la actualización. Tu contenido sigue intacto.');}
   }
   function watch(){
     offer();registration.addEventListener('updatefound',()=>{
@@ -67,7 +68,7 @@ if (window.isSecureContext && 'serviceWorker' in navigator) {
     });
   }
   navigator.serviceWorker.getRegistration().then(existing=>existing||navigator.serviceWorker.register(BUILD_INFO.worker,{updateViaCache:'none'})).then(value=>{registration=value;watch();}).catch(()=>{
-    help.textContent='No se pudo preparar el modo sin conexión. La web sigue disponible; recarga con conexión para reintentarlo.';
+    installStatus('No se pudo preparar el modo sin conexión. La web sigue disponible; recarga con conexión para reintentarlo.');
   });
   function guard(action='status'){
     const detail={action,busy:true,dirty:true};window.dispatchEvent(new CustomEvent('mxw01-update-guard',{detail}));return detail;
@@ -81,7 +82,7 @@ if (window.isSecureContext && 'serviceWorker' in navigator) {
     if(!controlled){controlled=true;return;}
     guard('release');
     if(pending){pending=false;guard('release');if(!guard().busy)location.reload();}
-    else{status.textContent='Nueva versión preparada. Recarga solo cuando termines; el contenido no se guarda.';apply.hidden=false;}
+    else{apply.hidden=false;updateStatus('Nueva versión preparada. Recarga solo cuando termines; el contenido no se guarda.');}
   });
   apply.addEventListener('click',async()=>{
     if(guard().busy)return;
@@ -96,9 +97,8 @@ if (window.isSecureContext && 'serviceWorker' in navigator) {
       registration.waiting.postMessage({type:'APPLY_UPDATE'},[channel.port2]);
     });
     channel.port1.close();
-    if(!result){pending=false;guard('release');apply.disabled=guard().busy;status.textContent='No se puede actualizar: otra ventana está ocupada o no responde. Termina el trabajo o cierra las otras ventanas y vuelve a intentarlo.';}
+    if(!result){pending=false;guard('release');apply.disabled=guard().busy;updateStatus('No se puede actualizar: otra ventana está ocupada o no responde. Termina el trabajo o cierra las otras ventanas y vuelve a intentarlo.');}
   });
   let lastCheck=Date.now();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastCheck>60000){lastCheck=Date.now();checkUpdate();}});
-  check.addEventListener('click',checkUpdate);
 }

@@ -51,7 +51,7 @@ async function selectFont() {
   if (!fontFamilies.has(family)) return;
   if (!family.includes('MX ')) {
     fontLoading = false; activeFamily = family;
-    $('font-status').textContent = 'Fuente del dispositivo.';
+    $('font-status').textContent = '';
     render(); return;
   }
   fontLoading = true;
@@ -81,7 +81,7 @@ async function selectFont() {
     if (generation !== fontGeneration) return;
     activeFamily = family;
     const selected=fontCatalog.find(f=>f.family===family);
-    $('font-status').textContent = `${family.replaceAll('"','').replace('MX ','')} lista · Fontsource local, disponible sin conexión mientras el navegador conserve la caché. ${selected?.synthetic||'Negrita y cursiva diseñadas.'}`;
+    $('font-status').textContent = selected?.synthetic || '';
   } catch {
     if (generation !== fontGeneration) return;
     fontFailure = true;
@@ -161,10 +161,6 @@ function renderHistogram(rgba) {
     $(id).setAttribute('visibility',id === 'histogram-threshold' || enabled ? 'visible' : 'hidden');
   }
   $('histogram-threshold').setAttribute('stroke-dasharray',dither ? '4 3' : 'none');
-  const mode = dither
-    ? `Naranja discontinuo: referencia de oscuridad ${threshold} (128 neutro); no es un corte blanco/negro.`
-    : `Naranja continuo: umbral ${threshold}, equivalente a ${cutoff.toFixed(1)} en los tonos originales. ${threshold === 0 ? 'Con umbral 0 ningún tono pasa a negro.' : 'Los tonos inferiores pasan a negro; los demás, a blanco.'}`;
-  $('histogram-summary').textContent = `${rgba.length/4} píxeles de imagen; altura máxima: ${maximum} píxeles por tono. ${mode} ${enabled ? `Negro punteado: punto negro ${black}. Azul a trazos: punto blanco ${white}.` : 'Niveles desactivados.'} Distribución antes de niveles, puntos y antes de invertir; sin relleno del papel. Solo informativo, sin interacción.`;
   $('image-histogram').hidden = false;
 }
 
@@ -179,7 +175,7 @@ function render() {
     canvas.height = 90;
     const ctx = canvas.getContext('2d', {willReadFrequently:true});
     ctx.fillStyle = '#fff'; ctx.fillRect(0,0,WIDTH,90);
-    $('dimensions').textContent = 'Selecciona una imagen para preparar la impresión.';
+    $('dimensions').textContent = '';
     if (selectedImage && !imageLoading) {
       const rotation = Number($('rotation').value);
       const swap = rotation === 90 || rotation === 270;
@@ -205,7 +201,7 @@ function render() {
       image.data.set(result.pixels); ctx.putImageData(image,0,0);
       raster = new Uint8Array(height * ROW_BYTES);
       raster.set(result.bytes);
-      $('dimensions').textContent = `Imagen · ${WIDTH} × ${height} px · previsualización del envío`;
+      $('dimensions').textContent = `Imagen · ${WIDTH} × ${height} px`;
     }
     updateControls();
     return;
@@ -255,7 +251,7 @@ function render() {
     image.data[i+3]=255;
   }
   outputCtx.putImageData(image,0,0);
-  $('dimensions').textContent = `${layout.lines.length} líneas · ${WIDTH} × ${height} px · ${rotation}° · previsualización del envío`;
+  $('dimensions').textContent = `${layout.lines.length} líneas · ${WIDTH} × ${height} px · ${rotation}°`;
   updateControls();
 }
 
@@ -348,7 +344,7 @@ async function selectImage(file) {
   $('image-status').textContent = 'Preparando imagen…';
   try {
     selectedImage = await loadImage(file);
-    $('image-status').textContent = `${file.name} · procesada solo en este dispositivo`;
+    $('image-status').textContent = file.name;
   } catch (error) { $('image-status').textContent = error.message; }
   finally { imageLoading = false; render(); }
 }
@@ -366,7 +362,7 @@ async function selectDocument(file) {
     if (document.markdown) editor.setMarkdown(document.text);
     else editor.setPlain(document.text);
     render();
-    $('document-status').textContent = `${file.name} · preparado solo en este dispositivo`;
+    $('document-status').textContent = file.name;
   } catch (error) { $('document-status').textContent = error.message; }
   finally { uiBusy = false; updateControls(); }
 }

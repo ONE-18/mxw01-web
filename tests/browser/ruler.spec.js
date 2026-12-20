@@ -41,7 +41,7 @@ test('preview ruler has centimeter numbers, half-centimeter and millimeter ticks
  await page.locator('#content').selectOption('text');
  const rows=await page.locator('#preview').getAttribute('height');
  await expect(page.locator('#preview-ruler [data-mm]')).toHaveCount(Math.floor(Number(rows)/8+9)+1);
- await expect(page.locator('#ruler-hint')).toContainText('9 mm');
+ await expect(page.locator('#ruler-hint')).toHaveCount(0);
 });
 test('ruler scrolls with tall previews and follows rotation and minimum paper padding',async({page})=>{
  await page.goto('/');await image(page,1600);

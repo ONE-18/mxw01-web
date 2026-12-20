@@ -92,11 +92,9 @@ test('intensity changes rendered simulation but not bitmap and resets to maximum
   },Array.from(bytes));
   expect(await darkest(high)).toBe(0);
   expect(await darkest(low)).toBeGreaterThan(180);
-  const disclaimer='Simulación orientativa de intensidad; el resultado depende del papel y de la impresora.';
-  await expect(page.locator('#preview-simulation')).toHaveText(disclaimer);
-  await expect(canvas).toHaveAttribute('aria-describedby','preview-simulation');
+  await expect(page.locator('#preview-simulation, #intensity-hint')).toHaveCount(0);
+  await expect(canvas).not.toHaveAttribute('aria-describedby',/preview-simulation/);
   await expect(canvas).toHaveAttribute('aria-label',/texto e imagen/);
-  await expect(page.locator('#intensity-hint')).toContainText('no está calibrada');
   await intensity.fill('16');
   await page.getByLabel('Contenido a imprimir').selectOption('image');
   await expect(intensity).toBeVisible();

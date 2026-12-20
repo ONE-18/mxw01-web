@@ -30,15 +30,14 @@ test('histogram feature preserves baseline rasters for all modes and adjustments
  expect(actual).toEqual(JSON.parse(readFileSync(new URL('../fixtures/histogram-rasters.json',import.meta.url),'utf8')));
 });
 
-test('informative histogram shows original image tones, synchronized markers, and no interaction',async({page})=>{
+test('informative histogram shows original image tones, synchronized markers, and no interaction',async({page},testInfo)=>{
  await page.goto('/');
  await page.locator('#content').selectOption('image');
  await expect(page.locator('#image-histogram')).toBeHidden();
  await upload(page,await fixture(page));
  const graph=page.locator('#image-histogram');
  await expect(graph).toBeVisible();
- await expect(page.locator('#histogram-summary')).toContainText('9216 píxeles');
- await expect(page.locator('#histogram-summary')).toContainText('2304');
+ await expect(page.locator('#histogram-summary')).toHaveCount(0);
  const bars=await page.locator('#histogram-bars').getAttribute('d');
  expect((bars.match(/M/g)||[]).length).toBe(4);
  await expect(page.locator('#histogram-threshold')).toHaveAttribute('x1','172');
@@ -55,18 +54,16 @@ test('informative histogram shows original image tones, synchronized markers, an
  await page.locator('#invert').check();
  expect(await page.locator('#histogram-bars').getAttribute('d')).toBe(bars);
  await set(page,'threshold',0);
- await expect(page.locator('#histogram-summary')).toContainText('ningún tono pasa a negro');
+ await expect(page.locator('#histogram-threshold')).toHaveAttribute('x1','52');
  await set(page,'threshold',255);
  await expect(page.locator('#histogram-threshold')).toHaveAttribute('x1','232');
  await page.locator('#image-mode').selectOption('ordered');
- await expect(page.locator('#histogram-summary')).toContainText('no es un corte');
  await expect(page.locator('#histogram-threshold')).toHaveAttribute('stroke-dasharray','4 3');
- await expect(page.locator('#histogram-summary')).toContainText('antes de invertir');
  await page.locator('#reset-levels').click();
  await expect(page.locator('#histogram-black')).toHaveAttribute('visibility','hidden');
  await page.setViewportSize({width:360,height:800});
  const bounds=await graph.boundingBox();expect(bounds.x+bounds.width).toBeLessThanOrEqual(360);
- await graph.screenshot({path:'.git/image-histogram-evidence/histogram-mobile.png'});
+ await graph.screenshot({path:testInfo.outputPath('histogram-mobile.png')});
  await page.locator('#content').selectOption('text');await expect(graph).toBeHidden();
  await page.locator('#content').selectOption('image');await expect(graph).toBeVisible();
  await page.locator('#image-file').setInputFiles({name:'bad.png',mimeType:'image/png',buffer:Buffer.from('bad')});

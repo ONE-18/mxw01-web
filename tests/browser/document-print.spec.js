@@ -41,7 +41,7 @@ test('file import works offline and never persists the document or filename',asy
   await page.getByLabel('Archivo TXT o Markdown').setInputFiles({name:'private.md',mimeType:'text/markdown',buffer:Buffer.from(source)});
   await expect(page.locator('#text')).toHaveValue(source);
   await expect(page.locator('#editor-status')).toHaveText('');
-  await expect(page.locator('#dimensions')).toContainText('previsualización del envío');
+  await expect(page.locator('#dimensions')).toContainText('384 ×');
   expect(await page.evaluate(()=>localStorage.length)).toBe(0);
   expect(await page.evaluate(()=>sessionStorage.length)).toBe(0);
   await page.reload();

@@ -21,7 +21,8 @@ for(const family of ['Lato','Merriweather','Roboto Mono','Oswald','Caveat','Paci
   await page.getByLabel('Archivo TXT o Markdown').setInputFiles({name:`nota.${extension}`,mimeType:'text/plain',buffer:Buffer.from(source)});
   await expect(page.locator('#text')).toHaveValue(source);
   await page.locator('#font').selectOption(`"MX ${family}"`);
-  await expect(page.locator('#font-status')).toContainText(`${family} lista`);
+  await expect(page.locator('#size')).toBeEnabled();
+  await expect(page.locator('#font-status')).not.toContainText('No se pudo cargar');
   expect(await page.evaluate(()=>window.commands)).toEqual([]);
   const raster=()=>page.locator('#preview').evaluate(c=>{const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data,b=new Uint8Array(c.height*48);for(let i=0;i<c.width*c.height;i++)if(p[i*4]===0)b[i>>3]|=1<<(i&7);return Array.from(b);});
   const expected=await raster();
@@ -44,7 +45,7 @@ test('file import works offline and never persists the document or filename',asy
   await page.getByLabel('Archivo TXT o Markdown').setInputFiles({name:'private.md',mimeType:'text/markdown',buffer:Buffer.from(source)});
   await expect(page.locator('#text')).toHaveValue(source);
   await expect(page.locator('#editor-status')).toHaveText('');
-  await expect(page.locator('#dimensions')).toContainText('previsualización del envío');
+  await expect(page.locator('#dimensions')).toContainText('384 ×');
   expect(await page.evaluate(()=>localStorage.length)).toBe(0);
   expect(await page.evaluate(()=>sessionStorage.length)).toBe(0);
   await page.reload();

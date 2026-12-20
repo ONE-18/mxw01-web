@@ -41,7 +41,7 @@ test('integer number and slider stay synced; invalid edits clear preview and blo
  }
  for(const value of ['8','96','24']){
   await page.locator('#size').fill(value);
-  await expect(page.locator('#dimensions')).toContainText('previsualización del envío');
+  await expect(page.locator('#dimensions')).toContainText('384 ×');
  }
  expect(await raster(page)).toEqual(before);
 });
@@ -49,7 +49,8 @@ test('integer number and slider stay synced; invalid edits clear preview and blo
 test('180 degrees reverses every pixel at identical physical size, including styled local font',async({page})=>{
  await page.goto('/');await note(page,'# ***Árbol***\n**Café** y *pingüino ñ*\n- Pan');
  await page.locator('#font').selectOption('"MX Lato"');
- await expect(page.locator('#font-status')).toContainText('Lato lista');
+ await expect(page.locator('#size')).toBeEnabled();
+ await expect(page.locator('#font-status')).not.toContainText('No se pudo cargar');
  await page.locator('#size').fill('37');
  const before=await raster(page);
  await page.locator('#text-rotation').selectOption('180');
@@ -93,7 +94,7 @@ test('sideways labels use paper length without shrinking and quarter turns match
  await expect(page.locator('#dimensions')).toContainText('384');await expect(page.locator('#print')).toBeDisabled();
  expect((await raster(page)).pixels.every(x=>x===255)).toBe(true);
  await page.locator('#text-rotation').selectOption('0');
- await expect(page.locator('#dimensions')).toContainText('previsualización del envío');
+ await expect(page.locator('#dimensions')).toContainText('384 ×');
  await page.locator('#size').fill('96');await note(page,'# título\n'.repeat(35));
  await expect(page.locator('#dimensions')).toContainText('4096');
  expect((await raster(page)).pixels.every(x=>x===255)).toBe(true);
@@ -103,7 +104,7 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}])test(`sim
  test.setTimeout(60000);
  await page.setViewportSize(viewport);await page.addInitScript(simulatedPrinter);await page.goto('/');
  await note(page,'# ***Café***\n**Árbol** y *pingüino ñ*\n- Pan');
- await page.locator('#font').selectOption('"MX Lato"');await expect(page.locator('#font-status')).toContainText('Lato lista');
+ await page.locator('#font').selectOption('"MX Lato"');await expect(page.locator('#size')).toBeEnabled();await expect(page.locator('#font-status')).not.toContainText('No se pudo cargar');
  await page.locator('#size').fill('29');
  await page.locator('#connect').click();await expect(page.locator('#message')).toContainText('Prueba de papel completada');
  const evidence=[];
