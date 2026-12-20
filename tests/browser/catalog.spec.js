@@ -1,27 +1,29 @@
 import {test,expect} from '@playwright/test';
 const ready=async page=>{await page.goto('/');await page.evaluate(()=>navigator.serviceWorker.ready);await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);};
 
-test('catalog search and categories download no fonts; a selection caches only its own faces',async({page,context})=>{
+test('one native font dropdown downloads nothing until selection and caches only its own faces',async({page,context})=>{
  const fonts=[];page.on('request',r=>{if(r.url().includes('.woff2'))fonts.push(r.url());});
  await ready(page);
  await expect(page.locator('#font option')).toHaveCount(33);
  expect(fonts).toEqual([]);
- await page.getByLabel('Buscar tipografía').fill('lora');
- await expect(page.locator('#font option')).toHaveCount(2);
+ await expect(page.locator('#font-search, #font-category')).toHaveCount(0);
+ const dropdown=page.getByRole('combobox',{name:'Tipografía de la nota',exact:true});
+ expect(await dropdown.evaluate(el=>el.tagName)).toBe('SELECT');
+ expect(await dropdown.evaluate(el=>el.multiple||el.size>1)).toBe(false);
+ await dropdown.focus();
+ await dropdown.press('Home');
+ await dropdown.press('ArrowDown');
+ await expect(dropdown).toHaveValue('serif');
+ await dropdown.press('Home');
  await expect(page.locator('#font')).toHaveValue('sans-serif');
- await page.getByLabel('Buscar tipografía').fill('');
- await page.getByLabel('Categoría de tipografía').selectOption('Mono');
- await expect(page.locator('#font-count')).toContainText('3 de 30');
  expect(fonts).toEqual([]);
- await page.getByLabel('Categoría de tipografía').selectOption('');
  await page.locator('#font').selectOption('"MX Lato"');
  await expect(page.locator('#font-status')).toContainText('Lato lista');
  expect(new Set(fonts).size).toBe(4);
  expect(fonts.every(url=>url.includes('/fonts/lato-latin-')&&!url.includes('?'))).toBe(true);
  await expect.poll(()=>page.evaluate(async()=> (await(await caches.open('mxw01-fonts-v1')).keys()).length)).toBe(4);
- await page.getByLabel('Buscar tipografía').fill('zzzz');
  await expect(page.locator('#font')).toHaveValue('"MX Lato"');
- await expect(page.locator('#font option')).toHaveCount(1);
+ await expect(page.locator('#font option')).toHaveCount(33);
  await context.setOffline(true);await page.reload();
  await page.locator('#font').selectOption('"MX Lato"');
  await expect(page.locator('#font-status')).toContainText('Lato lista');

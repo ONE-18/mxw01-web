@@ -34,27 +34,16 @@ let fontFailure = false;
 let activeFamily = 'sans-serif';
 let fontGeneration = 0;
 let fontCatalog=[];
-const genericFonts=[...$('font').options].slice(0,3).map(({value,textContent})=>({family:value,label:textContent,category:'Dispositivo'}));
-const fontFamilies = new Set(genericFonts.map(f=>f.family));
-function filterFonts(){
- const current=$('font').value||'sans-serif';
- const search=$('font-search').value.trim().toLocaleLowerCase('es');
- const category=$('font-category').value;
- const matches=fontCatalog.filter(f=>(!category||f.category===category)&&`${f.label} ${f.category}`.toLocaleLowerCase('es').includes(search));
- const all=[...genericFonts,...fontCatalog];
- const visible=all.filter(f=>f.family===current||(!search&&!category?true:matches.includes(f)));
- $('font').replaceChildren(...visible.map(f=>new Option(f.label,f.family,false,f.family===current)));
- $('font-count').textContent=`${matches.length} de ${fontCatalog.length} familias Fontsource · 3 del dispositivo. La selección actual se conserva.`;
-}
-$('font-search').addEventListener('input',filterFonts);
-$('font-category').addEventListener('change',filterFonts);
+const fontFamilies = new Set([...$('font').options].map(option=>option.value));
 $('font').disabled=true;
 const catalogReady=fetch('./font-catalog.json').then(r=>{if(!r.ok)throw new Error('Catálogo no disponible');return r.json();}).then(data=>{
  fontCatalog=data;
- for(const f of data)fontFamilies.add(f.family);
- for(const category of new Set(data.map(f=>f.category)))$('font-category').add(new Option(category,category));
- filterFonts();updateControls();
-}).catch(()=>{$('font-count').textContent='Catálogo no disponible. Las 3 fuentes del dispositivo siguen disponibles.';updateControls();});
+ for(const font of data){
+  fontFamilies.add(font.family);
+  $('font').add(new Option(font.label,font.family));
+ }
+ updateControls();
+}).catch(()=>{$('font-status').textContent='Catálogo no disponible. Las 3 fuentes del dispositivo siguen disponibles.';updateControls();});
 async function selectFont() {
   const generation = ++fontGeneration;
   const family = $('font').value;
@@ -138,7 +127,6 @@ function updateControls() {
   $('image-level-fields').hidden = !$('image-levels').checked;
   const busy=uiBusy||updateLock||fontLoading;
   $('font').disabled=uiBusy||updateLock||imageLoading;
-  for(const id of ['font-search','font-category'])$(id).disabled=uiBusy||updateLock||imageLoading;
   $('apply-update').disabled=busy||imageLoading||printer.busy||printer.connecting;
   $('connect').disabled = !supported || busy;
   $('connect').textContent = printer.connected ? 'Desconectar' : 'Conectar impresora';

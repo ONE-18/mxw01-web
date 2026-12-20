@@ -23,3 +23,37 @@
 .ruler-unit{position:absolute;top:-18px;left:19px;font-size:10px}.ruler-hint{margin-top:10px}
 
 .preview-top-margin{height:0;background:#fff}
+
+/* A title/value row directly above the full-width, touch-sized slider. */
+.range-control{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;margin:16px 0}
+.range-control>label{grid-column:1;grid-row:1;margin:0}
+.range-control>output{grid-column:2;grid-row:1;font-size:12px;color:var(--muted);padding-left:8px}
+.range-control>input[type=range]{grid-column:1 / -1;grid-row:2;display:block;width:100%;height:44px;min-height:44px;margin:0;accent-color:var(--green)}
+.range-control>.hint{grid-column:1 / -1;margin:0}
+.range-control>input:focus-visible{outline:3px solid #b77737;outline-offset:1px}
+#image-editor fieldset{min-width:0;margin:16px 0;border:1px solid var(--line);border-radius:8px}
+
+/* Keep a useful preview beside settings, independent of the note's length. */
+.workspace{display:flex;align-items:flex-start}
+.workspace>.editor,.workspace>.preview-panel{flex:1;min-width:0}
+/* Contain TOAST's internal layers (20–40) instead of competing with their z-index. */
+.workspace>.editor{isolation:isolate}
+/* Leave room for the workspace's end/footer so sticky cannot clip at page end. */
+.preview-panel{position:sticky;top:12px;max-height:calc(100dvh - 160px);overflow-y:auto}
+.preview-panel .paper-bed{min-height:120px;max-height:38dvh}
+.print-controls>.ruler-hint{margin:0 0 16px}
+#document-file{width:100%;min-width:0}
+@media(max-width:760px){
+  .workspace{flex-direction:column;align-items:stretch}
+  /* Flatten only the wrapper: preview above the editor, print controls below. */
+  .workspace>.preview-panel{display:contents}
+  .preview-live{order:-1;position:sticky;top:0;z-index:1;max-height:40dvh;overflow:auto;
+    padding:10px;border:1px solid var(--line);border-radius:10px;background:#fcfcf8;
+    box-shadow:0 4px 10px #213c3212}
+  .preview-live .section-title{margin-bottom:8px}
+  .preview-live .paper-bed{height:18dvh;min-height:60px;max-height:160px;padding:20px 10px 10px}
+  .preview-live #preview-simulation{font-size:10px;line-height:1.3;margin:6px 0 0}
+  .preview-live .dimensions{margin:6px 0 0;min-height:0}
+  .print-controls{order:1;padding:20px;border:1px solid var(--line);border-radius:12px;background:#fcfcf8}
+  .editor :is(input,select,button,[contenteditable=true]){scroll-margin-top:calc(40dvh + 16px)}
+}
