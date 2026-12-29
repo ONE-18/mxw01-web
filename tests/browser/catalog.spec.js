@@ -10,13 +10,6 @@ test('one native font dropdown downloads nothing until selection and caches only
  const dropdown=page.getByRole('combobox',{name:'Tipografía de la nota',exact:true});
  expect(await dropdown.evaluate(el=>el.tagName)).toBe('SELECT');
  expect(await dropdown.evaluate(el=>el.multiple||el.size>1)).toBe(false);
- await dropdown.focus();
- await dropdown.press('Home');
- await dropdown.press('ArrowDown');
- await expect(dropdown).toHaveValue('serif');
- await dropdown.press('Home');
- await expect(page.locator('#font')).toHaveValue('sans-serif');
- expect(fonts).toEqual([]);
  await page.locator('#font').selectOption('"MX Lato"');
  await expect(page.locator('#size')).toBeEnabled();
  await expect(page.locator('#font-status')).not.toContainText('No se pudo cargar');

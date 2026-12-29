@@ -2,6 +2,7 @@ import { watchPreviewRuler } from './preview-ruler.js';
 import { WIDTH, ROW_BYTES } from './protocol.js';
 import { layoutRichText, drawRichText } from './rich-layout.js';
 import { createEditor } from './editor.js';
+import { enhanceFontSelect } from './font-list.js';
 import { readDocument } from './documents.js';
 import { Printer, MIN_PRINT_INTENSITY, MAX_PRINT_INTENSITY, DEFAULT_PRINT_INTENSITY } from './printer.js';
 import { imageSize, monochrome, loadImage, luminanceHistogram } from './image.js';
@@ -35,12 +36,25 @@ let activeFamily = 'sans-serif';
 let fontGeneration = 0;
 let fontCatalog=[];
 const fontFamilies = new Set([...$('font').options].map(option=>option.value));
+// Cada opción toma su fuente solo al verse en la lista abierta: así no se descargan las 30 de golpe.
+const fontPreview = new IntersectionObserver(entries=>{
+  for(const {isIntersecting,target} of entries){
+    if(!isIntersecting)continue;
+    const value=target.value??target.dataset.value;
+    target.style.fontFamily=value.includes('MX ')?`${value}, sans-serif`:value;
+    fontPreview.unobserve(target);
+  }
+});
+for(const option of $('font').options)fontPreview.observe(option);
+enhanceFontSelect($('font'),fontPreview);
 $('font').disabled=true;
 const catalogReady=fetch('./font-catalog.json').then(r=>{if(!r.ok)throw new Error('Catálogo no disponible');return r.json();}).then(data=>{
  fontCatalog=data;
  for(const font of data){
   fontFamilies.add(font.family);
-  $('font').add(new Option(font.label,font.family));
+  const option=new Option(font.label,font.family);
+  $('font').add(option);
+  fontPreview.observe(option);
  }
  updateControls();
 }).catch(()=>{$('font-status').textContent='Catálogo no disponible. Las 3 fuentes del dispositivo siguen disponibles.';updateControls();});
