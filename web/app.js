@@ -120,6 +120,12 @@ window.addEventListener('mxw01-update-guard',event=>{
 const initialText=text.value,initialBlocks=JSON.stringify(editor.blocks);
 function draftChanged() { return Boolean(selectedImage)||text.value!==initialText||JSON.stringify(editor.blocks)!==initialBlocks; }
 const supported = window.isSecureContext && Boolean(navigator.bluetooth);
+// userAgentData solo existe en contextos seguros; sin él se recurre al userAgent.
+// Chrome en iOS (CriOS) usa WebKit y no cuenta como Chrome.
+const isChrome = navigator.userAgentData
+  ? navigator.userAgentData.brands.some(({brand}) => brand === 'Google Chrome')
+  : /Chrome\//.test(navigator.userAgent) && !/Edg|OPR|SamsungBrowser/.test(navigator.userAgent);
+$('browser-warning').hidden = isChrome;
 const printer = new Printer({onState(state) {
   $('device-state').textContent = state === 'connected' ? (printer.device.name || 'MXW01 conectada') : state === 'connecting' ? 'Conectando…' : 'Desconectada';
   $('dot').classList.toggle('online', state === 'connected');
